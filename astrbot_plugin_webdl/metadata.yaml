@@ -1,0 +1,27 @@
+name: astrbot_plugin_webdl
+display_name: 百度直链站验证码助手
+desc: 聊天指令生成百度直链提取站（baidu-directlink-web）的一次性提取验证码并发回会话，支持数量与备注、/bdl查询 查看最近验证码。百度凭证完全由网站端持有，插件只调用网站 Bot API（X-API-Key 鉴权），不接触 Cookie。
+help: |
+  使用方法：
+  1. 配置 web_base_url（网站地址，如 http://127.0.0.1:9600）
+  2. 配置 api_key（网站 config.json 里的 bot_api_key，需一致）
+  3. 可选配置 site_url（发给用户的登录入口，留空用 web_base_url）
+  4. 可选配置 allow_sessions（白名单；留空 = 所有会话可用）
+
+  指令：
+  - /bdl            生成 1 个验证码
+  - /bdl 3          生成 3 个
+  - /bdl 3 张三用   生成 3 个，备注「张三用」
+  - /bdl 张三用     生成 1 个，备注「张三用」
+  - /bdl查询        查看最近验证码（码/状态/过期时间）
+  - 直接发「生成验证码」也可触发（可带数量与备注）
+
+  用户拿到验证码后：打开网站 → 验证码登录 → 粘贴 → 完成一次提取。
+version: 1.0.0
+author: webdl
+repo: ""
+license: MIT
+tags:
+  - 百度网盘
+  - 验证码
+  - 一次性登录

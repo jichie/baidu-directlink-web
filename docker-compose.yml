@@ -1,0 +1,17 @@
+services:
+  baidu-directlink-web:
+    build: .
+    container_name: baidu-directlink-web
+    restart: always          # 开机自启（Docker 服务启动后容器自动拉起）
+    environment:
+      - TZ=Asia/Shanghai
+    ports:
+      - "9600:9600"
+    volumes:
+      # 数据库 + 配置持久化到宿主机 ./data（可按需改为绝对路径）
+      - ./data:/app/data
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"

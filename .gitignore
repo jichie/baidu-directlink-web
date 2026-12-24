@@ -1,0 +1,8 @@
+data/
+HANDOVER.md
+*.pyc
+*.db
+__pycache__/
+__py__/
+.env
+.DS_Store

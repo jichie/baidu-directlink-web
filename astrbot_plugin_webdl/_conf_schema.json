@@ -1,0 +1,26 @@
+{
+    "web_base_url": {
+        "description": "网站地址",
+        "hint": "必填。baidu-directlink-web 站点地址，如 http://127.0.0.1:9600。插件通过它调用 /api/bot/otp 生成验证码",
+        "type": "string",
+        "default": ""
+    },
+    "api_key": {
+        "description": "Bot API Key",
+        "hint": "必填。必须与网站 config.json 中的 bot_api_key 一致，否则网站返回 401",
+        "type": "string",
+        "default": ""
+    },
+    "site_url": {
+        "description": "发给用户的登录入口",
+        "hint": "生成验证码后回复给用户的网站地址（用户打开它粘贴验证码）。留空则使用 web_base_url。当插件走内网地址调 API、但用户需要用外网/域名访问网站时填写",
+        "type": "string",
+        "default": ""
+    },
+    "allow_sessions": {
+        "description": "允许的会话（白名单）",
+        "hint": "session_id 列表（群号/用户ID）。本插件只生成验证码、不接触百度凭证，留空 = 所有会话均可用；填写后仅白名单内会话可使用指令",
+        "type": "list",
+        "default": []
+    }
+}
