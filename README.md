@@ -184,6 +184,7 @@ Dockerfile / docker-compose.yml / requirements.txt / run.py
 
 ## 致谢与参考
 
+- [油小猴 · 网盘直链下载助手](https://www.youxiaohou.com/zh-cn/)：本项目灵感与直链推送下载器交互参考自油小猴大佬的网盘直链下载助手
 - [jichie/astrbot_plugin_baidu_curl](https://github.com/jichie/astrbot_plugin_baidu_curl)：本项目核心提取逻辑来源及已合并的 AstrBot 联动插件
 - [mengangs/Cloudn](https://github.com/mengangs/Cloudn) & [CYQawa/YunX](https://github.com/CYQawa/YunX)：夸克口令「星海」解析接口协议参考
 
