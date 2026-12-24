@@ -23,9 +23,9 @@
 | :---: | :---: |
 | ![目录浏览与多选](docs/screenshots/03-step2-select.png) | ![结果页与拆分按钮下拉菜单](docs/screenshots/04-step3-result.png) |
 
-<p align="center">
-  <img src="docs/screenshots/05-admin.png" alt="后台管理" width="90%" />
-</p>
+| 下载器配置（Motrix / Aria2 / Gopeed） | 后台管理 |
+| :---: | :---: |
+| ![下载器配置](docs/screenshots/06-downloader-config.png) | ![后台管理](docs/screenshots/05-admin.png) |
 
 ---
 
