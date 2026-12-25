@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         直链提取站 · 直连下载助手
 // @namespace    webdl-direct-helper
-// @version      1.1.9
+// @version      1.2.0
 // @description  为「直链提取站」提供油猴特权下载：绕过浏览器 CORS/UA/Cookie 限制，多线程直接下载百度/夸克网盘文件（LinkSwift 同款机制）。仅响应本站页面的下载指令，不主动发起任何请求。
 // @author       webdl
 // @match        http://127.0.0.1:9600/*
@@ -57,12 +57,17 @@
  * 1.1.8：启用 proto:2（download-v2 / cancel-v2）独立消息通道，彻底屏蔽浏览器中残留旧版重名脚本抢消息。
  * 1.1.9：完善 OPFS 临时文件自动清理——启动时、开新任务前、页面关闭/刷新（pagehide/beforeunload）
  *        及取消/中断后自动清理所有未完成或残留的 .webdl-*.part 旧文件，释放磁盘空间。
+ * 1.2.0：修复下载越来越慢与尾块卡死问题——
+ *        1) 增加分块停滞看门狗（首字节 20s / 无新字节 15s 立刻 abort 重试），不再干等 120s；
+ *        2) 移除每块 await writeChain 串行阻塞，改为顺序游标合并写入 + 32MB 有界缓冲回退落盘，
+ *           大幅减少 OPFS 随机偏移写放大；
+ *        3) 尾部剩余字节动态降块、慢速/重试自动降块与 maxSpeed 衰减；修复 got 计数漂移。
  */
 
 (function () {
   'use strict';
 
-  const VERSION = '1.1.9';
+  const VERSION = '1.2.0';
   const PROTO = 2;
   const gm = (typeof GM_xmlhttpRequest === 'function')
     ? GM_xmlhttpRequest
@@ -88,6 +93,13 @@
   const CANCELED = 'CANCELED';
   /* 超过这个大小就分块落盘，不再把整个文件攒在 JS 堆里（移动端 WebView 内存有限） */
   const OPFS_THRESHOLD = 32 * 1024 * 1024;
+  /* OPFS 写缓冲上限：优先按顺序游标写盘，超限时才回退按位置写入以释放内存 */
+  const OPFS_BUF_LIMIT = 32 * 1024 * 1024;
+  /* 单块停滞看门狗：避免 CDN 断流/0 B/s 干等总超时导致卡死 */
+  const FIRST_BYTE_TIMEOUT = 20000;
+  const STALL_TIMEOUT = 15000;
+  const CHUNK_TIMEOUT = 60000;
+  const STALL_ERR = 'STALL_TIMEOUT';
 
   /* 进行中的任务：name -> { cancel, segs }；以及 OPFS 活跃/待清理临时文件集合 */
   const active = new Map();
@@ -222,24 +234,43 @@
     return '网络错误（' + (d ? (d + ' · ') : '') + tag + '）';
   }
 
-  /* 通用 GET（底层单次请求） */
+  /* 通用 GET（底层单次请求，带首字节与停滞看门狗） */
   function gmGetOnce(url, headers, length, onprogress, ctx, ckMode) {
     return new Promise((resolve, reject) => {
       if (ctx && ctx.canceled) { reject(new Error(CANCELED)); return; }
-      let req = null, settled = false, off = null, rangeHit = false;
+      let req = null, settled = false, off = null, rangeHit = false, stalled = false;
+      let lastLoaded = 0, lastActivity = Date.now(), stallTimer = null;
+      const clearStall = () => {
+        if (stallTimer) { clearInterval(stallTimer); stallTimer = null; }
+      };
       const settle = (fn, v) => {
         if (settled) return;
         settled = true;
+        clearStall();
         if (off) off();
         fn(v);
       };
-      off = ctx ? ctx.add(() => { try { req && req.abort(); } catch (e) {} }) : () => {};
+      stallTimer = setInterval(() => {
+        if (settled) { clearStall(); return; }
+        const limit = lastLoaded > 0 ? STALL_TIMEOUT : FIRST_BYTE_TIMEOUT;
+        if (Date.now() - lastActivity >= limit) {
+          stalled = true;
+          clearStall();
+          try { req && req.abort(); } catch (e) {}
+        }
+      }, 2000);
+      off = ctx ? ctx.add(() => { clearStall(); try { req && req.abort(); } catch (e) {} }) : () => {};
       const handleProgress = (p) => {
         if (!p || settled) return;
         if (length && p.loaded > length + 262144) {
           rangeHit = true;
+          clearStall();
           try { req.abort(); } catch (e) {}
           return;
+        }
+        if (p.loaded > lastLoaded) {
+          lastLoaded = p.loaded;
+          lastActivity = Date.now();
         }
         if (onprogress) onprogress(p);
       };
@@ -247,23 +278,28 @@
         method: 'GET',
         url,
         responseType: 'arraybuffer',
-        timeout: 120000,
+        timeout: CHUNK_TIMEOUT,
         onload: (res) => settle(resolve, res),
         onerror: (res) => {
           const err = new Error(
-            rangeHit ? RANGE_UNSUPPORTED : ((ctx && ctx.canceled) ? CANCELED : formatGmErr(res, url)));
-          err.isNetErr = !rangeHit && !(ctx && ctx.canceled);
+            rangeHit ? RANGE_UNSUPPORTED
+              : (stalled ? STALL_ERR
+                : ((ctx && ctx.canceled) ? CANCELED : formatGmErr(res, url))));
+          err.isNetErr = !rangeHit && !stalled && !(ctx && ctx.canceled);
+          err.isStall = stalled;
           err.gmStatus = (res && res.status) || 0;
           err.gmDetail = (res && (res.error || res.statusText)) || '';
           settle(reject, err);
         },
         ontimeout: () => settle(reject, new Error(
           (ctx && ctx.canceled) ? CANCELED : '请求超时')),
-        onabort: () => settle(reject, new Error(rangeHit ? RANGE_UNSUPPORTED : CANCELED)),
+        onabort: () => settle(reject, new Error(
+          rangeHit ? RANGE_UNSUPPORTED : (stalled ? STALL_ERR : CANCELED))),
       }, headers, ckMode);
       /* 不同管理器用的回调名不同，两个都挂上 */
       opts.ondownloadprogress = handleProgress;
       opts.onprogress = handleProgress;
+      opts.onheadersreceived = () => { if (!settled) lastActivity = Date.now(); };
       try { req = gm(opts); } catch (e) { settle(reject, e); }
     });
   }
@@ -379,6 +415,8 @@
     /* 大文件落盘状态 */
     let writer = null, tmpHandle = null, tmpName = '', opfsRoot = null;
     let writeChain = Promise.resolve(), writeErr = null, completed = false;
+    const pendingChunks = new Map();  // start -> ArrayBuffer
+    let bufferedBytes = 0;
 
     /* 同名旧任务先取消，避免两份数据同时占内存 */
     const prev = active.get(fileName);
@@ -395,17 +433,18 @@
     const check = () => { if (ctx.canceled) throw new Error(CANCELED); };
 
     let got = 0, lastPct = -1, lastPostAt = 0;
-    const tick = () => {
+    const tick = (force) => {
       const now = Date.now();
+      const shown = total ? Math.min(total, Math.max(0, got)) : Math.max(0, got);
       if (!total) {
-        if (now - lastPostAt >= 300) { lastPostAt = now; post('progress', null, got); }
+        if (force || now - lastPostAt >= 300) { lastPostAt = now; post('progress', null, shown); }
         return;
       }
-      const pct = Math.min(100, Math.floor(got / total * 100));
-      if (pct !== lastPct || now - lastPostAt >= 300) {
+      const pct = Math.min(100, Math.floor(shown / total * 100));
+      if (force || pct !== lastPct || now - lastPostAt >= 300) {
         lastPct = pct;
         lastPostAt = now;
-        post('progress', pct, got);
+        post('progress', pct, shown);
       }
     };
 
@@ -444,14 +483,74 @@
         }
       }
 
-      const enqueueWrite = (position, data) => {
+      /* 顺序游标写盘缓冲：尽量顺序写入避免 OPFS 随机 seek 越来越慢，同时用 OPFS_BUF_LIMIT 控制内存 */
+      let nextWritePos = 0;
+      let writeCursorDirty = false;
+      let writeQueueCount = 0;
+
+      const enqueueWrite = (position, data, sequential) => {
+        writeQueueCount += 1;
         writeChain = writeChain.then(() => {
-          if (writeErr) return;
-          return writer.write({ type: 'write', position, data }).catch((e) => {
+          if (writeErr || ctx.canceled) return;
+          const payload = sequential && !writeCursorDirty
+            ? data
+            : { type: 'write', position, data };
+          return writer.write(payload).catch((e) => {
             writeErr = e;
             ctx.cancel();   /* 写盘失败直接中止下载 */
           });
+        }).finally(() => {
+          writeQueueCount = Math.max(0, writeQueueCount - 1);
         });
+      };
+
+      const drainContiguous = () => {
+        while (pendingChunks.has(nextWritePos)) {
+          const buf = pendingChunks.get(nextWritePos);
+          pendingChunks.delete(nextWritePos);
+          bufferedBytes = Math.max(0, bufferedBytes - buf.byteLength);
+          const pos = nextWritePos;
+          nextWritePos += buf.byteLength;
+          enqueueWrite(pos, buf, true);
+        }
+      };
+
+      const flushPendingChunk = async (startPos, buf) => {
+        pendingChunks.set(startPos, buf);
+        bufferedBytes += buf.byteLength;
+        drainContiguous();
+        /* 仅当未落盘缓冲超过上限时，才把最早的乱序块直接按位置落盘释放内存 */
+        while (bufferedBytes > OPFS_BUF_LIMIT && pendingChunks.size > 0) {
+          let minKey = Infinity;
+          for (const k of pendingChunks.keys()) {
+            if (k < minKey) minKey = k;
+          }
+          if (!isFinite(minKey)) break;
+          const outBuf = pendingChunks.get(minKey);
+          pendingChunks.delete(minKey);
+          bufferedBytes = Math.max(0, bufferedBytes - outBuf.byteLength);
+          writeCursorDirty = true;
+          enqueueWrite(minKey, outBuf, false);
+        }
+        /* 仅在写队列堆积较多时施加轻背压，不再每块阻塞所有下载线程 */
+        if (writeQueueCount >= 6) {
+          await writeChain;
+        }
+      };
+
+      const flushAllPending = async () => {
+        drainContiguous();
+        if (pendingChunks.size > 0) {
+          const keys = Array.from(pendingChunks.keys()).sort((a, b) => a - b);
+          for (const k of keys) {
+            const outBuf = pendingChunks.get(k);
+            pendingChunks.delete(k);
+            bufferedBytes = Math.max(0, bufferedBytes - outBuf.byteLength);
+            enqueueWrite(k, outBuf, false);
+          }
+          writeCursorDirty = true;
+        }
+        await writeChain;
       };
 
       const singleShot = async () => {
@@ -490,7 +589,13 @@
           check();
           if (offset >= total) return;
           const start = offset;
-          const end = Math.min(start + chunk - 1, total - 1);
+          const remaining = total - offset;
+          /* 接近文件末尾时自动收窄单块大小，避免单个线程独占尾块而其他线程提前退出 */
+          let targetChunk = chunk;
+          if (remaining < workerThreads * chunk) {
+            targetChunk = Math.max(minChunk, Math.ceil(remaining / workerThreads));
+          }
+          const end = Math.min(start + targetChunk - 1, total - 1);
           const want = end - start + 1;
           offset += want;
 
@@ -509,22 +614,29 @@
               check();
               if (res.status === 200 && want < total) {
                 /* 服务端无视 Range：中止分块，整体降级单连接 */
-                got -= attemptLoaded;
+                got = Math.max(0, got - attemptLoaded);
                 throw new Error(RANGE_UNSUPPORTED);
               }
               if (res.status !== 206) throw new Error('HTTP ' + res.status + '（Range 被拒绝）');
               if (res.response.byteLength !== want) throw new Error('分块长度不符');
+              /* 修正因进度事件偏差产生的轻微误差 */
+              if (attemptLoaded !== want) {
+                got = Math.max(0, got + (want - attemptLoaded));
+                attemptLoaded = want;
+                tick();
+              }
               const duration = (Date.now() - t0) / 1000 || 0.1;
               const speed = want / duration;
               let next;
-              if (speed > maxSpeed * 0.9) { next = chunk * 1.5; maxSpeed = Math.max(maxSpeed, speed); }
+              maxSpeed = Math.max(speed, maxSpeed * 0.92);
+              if (speed > maxSpeed * 0.9 && duration < 2) { next = chunk * 1.4; }
               else if (duration < 0.75) next = chunk * 1.2;
-              else if (duration > 3) next = chunk * 0.8;
+              else if (duration > 4) next = chunk * 0.65;
+              else if (duration > 2.5) next = chunk * 0.8;
               else next = chunk;
-              chunk = Math.max(minChunk, Math.min(maxChunk, Math.floor(chunk * 0.7 + next * 0.3)));
+              chunk = Math.max(minChunk, Math.min(maxChunk, Math.floor(chunk * 0.6 + next * 0.4)));
               if (writer) {
-                enqueueWrite(start, res.response);
-                await writeChain;      /* 背压：最多只有几个分块在内存里排队 */
+                await flushPendingChunk(start, res.response);
                 check();
                 if (writeErr) throw writeErr;
               } else {
@@ -532,13 +644,19 @@
               }
               break;
             } catch (e) {
-              got -= attemptLoaded;
+              got = Math.max(0, got - attemptLoaded);
               if (writeErr) throw writeErr;
               check();   /* 取消优先：不再重试 */
               if (e && e.message === RANGE_UNSUPPORTED) throw e;
+              /* 停滞或失败时主动降块，减少反复超时 */
+              chunk = Math.max(minChunk, Math.floor(chunk * 0.5));
               attempt += 1;
-              if (attempt >= maxRetry) throw e;
-              const delay = Math.min(8000, 1000 * attempt + Math.floor(Math.random() * 500));
+              if (attempt >= maxRetry) {
+                if (e && e.message === STALL_ERR) throw new Error('分块持续停滞无响应（已重试 ' + maxRetry + ' 次）');
+                throw e;
+              }
+              tick(true);   /* 通知页面脚本仍在活跃重试，避免误判失联 */
+              const delay = Math.min(5000, 800 * attempt + Math.floor(Math.random() * 500));
               await new Promise((r) => setTimeout(r, delay));
               check();
             }
@@ -549,6 +667,8 @@
       try {
         await Promise.all(Array(workerThreads).fill(0).map(worker));
       } catch (e) {
+        pendingChunks.clear();
+        bufferedBytes = 0;
         if (writeErr) throw writeErr;
         check();
         if (e && e.message === RANGE_UNSUPPORTED) { await singleShot(); return; }
@@ -559,7 +679,7 @@
       check();
       post('saving', 100, total);
       if (writer) {
-        await writeChain;
+        await flushAllPending();
         if (writeErr) throw writeErr;
         await writer.close();
         const file = await tmpHandle.getFile();
@@ -574,6 +694,8 @@
       if (active.get(fileName) === task) active.delete(fileName);
       task.segs = null;
       segs.length = 0;   /* 取消/结束后释放已下载分块，回收内存 */
+      pendingChunks.clear();
+      bufferedBytes = 0;
       if (opfsRoot && tmpName) {
         activeOpfs.delete(tmpName);
         if (completed) {
