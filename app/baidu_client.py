@@ -62,6 +62,31 @@ class BaiduClient:
                 s.cookies.set(k, v)
         return s
 
+    @staticmethod
+    def _cffi_request(session, method: str, url: str, **kwargs):
+        """发起 curl_cffi 请求；遇 curl(61) 解压失败时自动改用 Accept-Encoding: identity 重试。
+
+        百度网盘部分响应（如失效分享的 404 页）会在请求头含压缩编码时返回
+        错误的 Content-Encoding（实际响应体未压缩），导致 libcurl 报
+        curl: (61) Error while processing content unencoding: incorrect header check。
+        """
+        try:
+            return session.request(method, url, **kwargs)
+        except Exception as e:
+            err_code = getattr(e, "code", None)
+            err_msg = str(e)
+            if err_code == 61 or "curl: (61)" in err_msg or "content unencoding" in err_msg.lower():
+                print(f"[baidu] curl 解压失败 (code={err_code})，改用 Accept-Encoding: identity 重试: {url}", flush=True)
+                req_kwargs = dict(kwargs)
+                headers = dict(req_kwargs.get("headers") or {})
+                for k in list(headers):
+                    if k.lower() == "accept-encoding":
+                        del headers[k]
+                headers["Accept-Encoding"] = "identity"
+                req_kwargs["headers"] = headers
+                return session.request(method, url, **req_kwargs)
+            raise
+
     def get_bduss(self) -> str:
         return self._parse_cookie_string(self.baidu_cookies).get("BDUSS", "")
 
@@ -69,13 +94,21 @@ class BaiduClient:
 
     @staticmethod
     def parse_share_link(text: str) -> dict:
-        """从任意文本中解析 surl 与提取码（逻辑同插件 _parse）。"""
+        """从任意文本中解析 surl 与提取码（兼容 /s/1xxx、新版 /s/5xxx 及 surl=xxx）。"""
         r = {"surl": "", "pwd": ""}
-        for p in [r"pan\.baidu\.com/s/([a-zA-Z0-9_-]+)", r"surl=([a-zA-Z0-9_-]+)"]:
+        for is_short_path, p in [
+            (True, r"pan\.baidu\.com/s/([a-zA-Z0-9_-]+)"),
+            (False, r"surl=([a-zA-Z0-9_-]+)"),
+        ]:
             m = re.search(p, text)
             if m:
                 s = m.group(1)
-                if len(s) > 1 and s[0] == "1":
+                # 百度短链前缀：传统为 1（/s/1xxx），新版/订阅分享出现 5（/s/5xxx，23 位）
+                # /share/verify 与 /s/1{surl} 均要求使用去掉该前缀后的真实 surl
+                if len(s) > 1 and (
+                    s[0] == "1"
+                    or (is_short_path and len(s) == 23 and s[0].isdigit())
+                ):
                     s = s[1:]
                 r["surl"] = s
                 break
@@ -159,7 +192,9 @@ class BaiduClient:
                     return verify_err
 
                 # 2. 解析分享页（新版 locals-data JSON 优先，旧版 yunData 兜底）
-                resp = s.get(share_url, timeout=15)
+                resp = self._cffi_request(s, "GET", share_url, timeout=15)
+                if resp.status_code == 404:
+                    return {"success": False, "error": "分享链接不存在或已失效 (HTTP 404)"}
                 shared_data = self._parse_share_data(resp.text)
                 if shared_data is None:
                     return {"success": False, "error": "无法解析分享页面，可能 Cookie 已过期或分享已失效"}
@@ -242,7 +277,7 @@ class BaiduClient:
                 "showempty": "0", "app_id": "250528",
             }
             try:
-                resp = session.get("https://pan.baidu.com/share/list", params=params, timeout=15)
+                resp = self._cffi_request(session, "GET", "https://pan.baidu.com/share/list", params=params, timeout=15)
                 data = resp.json()
                 if data.get("errno") != 0:
                     break
@@ -269,7 +304,9 @@ class BaiduClient:
             "channel": "chunlei", "web": "1", "bdstoken": "null",
             "clienttype": "0", "app_id": "250528",
         }
-        resp = session.post(
+        resp = self._cffi_request(
+            session,
+            "POST",
             "https://pan.baidu.com/share/verify",
             params=params,
             data={"pwd": pwd, "vcode": "", "vcode_str": ""},
@@ -340,7 +377,9 @@ class BaiduClient:
                             self._ensure_dir_exists(s, save_dir)
                             self._verify_share_pwd(s, surl, pwd)
                             try:
-                                sd = self._parse_share_data(s.get(share_url, timeout=15).text)
+                                sd = self._parse_share_data(
+                                    self._cffi_request(s, "GET", share_url, timeout=15).text
+                                )
                                 if sd and sd.get("bdstoken"):
                                     bdstoken = sd["bdstoken"]
                             except Exception:
@@ -352,7 +391,9 @@ class BaiduClient:
                         "channel": "chunlei", "clienttype": "0", "web": "1", "app_id": "250528",
                     }
                     transfer_data = {"fsidlist": json.dumps(fs_ids), "path": save_dir}
-                    resp = s.post(
+                    resp = self._cffi_request(
+                        s,
+                        "POST",
                         "https://pan.baidu.com/share/transfer",
                         params=transfer_params,
                         data=transfer_data,
@@ -392,7 +433,7 @@ class BaiduClient:
 
     def _get_bdstoken(self, session) -> str:
         try:
-            resp = session.get("https://pan.baidu.com/disk/home", timeout=15)
+            resp = self._cffi_request(session, "GET", "https://pan.baidu.com/disk/home", timeout=15)
             html = resp.text
             m = re.search(r'bdstoken["\':\s]+([0-9a-f]{32})', html)
             if m:
