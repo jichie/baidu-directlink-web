@@ -1,6 +1,10 @@
-# Baidu & Quark DirectLink Web（直链提取站）
+# Baidu / Quark / UC DirectLink Web（直链提取站）
 
-一个面向**自用与熟人分享**的百度网盘 / 夸克网盘多用户直链提取 Web 站点。
+![version](https://img.shields.io/badge/version-v1.4.0-blue) ![license](https://img.shields.io/badge/license-MIT-green)
+
+一个面向**自用与熟人分享**的百度网盘 / 夸克网盘 / UC 网盘多用户直链提取 Web 站点。
+
+> 更新记录见 [CHANGELOG.md](CHANGELOG.md)。
 
 > **项目初衷**：方便自己在不同设备上快速提取网盘直链满速下载，也方便把自己的会员账号能力安全、可控地分享给信任的朋友使用——朋友无需登录你的网盘账号，也不用把 Cookie 发给对方手动折腾。
 
@@ -31,10 +35,11 @@
 
 ## 核心功能
 
-- **双网盘支持**
+- **三网盘支持**
   - **百度网盘**：使用 `baidu_cookies` 转存，配合 OpenList 获取 `access_token` 并三端点回退取直链、整理目录。
-  - **夸克网盘**：仅需 `quark_cookies`（不依赖 OpenList），支持分享验证、精确按 `save_as_top_fids` 锁定本次转存文件、PC → 移动端通道回退取链。
-  - **夸克 APP 口令支持**：直接粘贴形如 `/~xxxxxxxxxx~:/` 的纯口令整段文案，后台自动先还原为标准 `https://pan.quark.cn/s/<pwdId>` 链接（仅在不含链接时触发第三方「星海」接口的 `step=parse`，**不发送任何 Cookie**，可在配置中随时关闭或替换 Key）。
+  - **夸克网盘**：仅需 `quark_cookies`（不依赖 OpenList），支持**免转存直链**（失败自动回退转存）、**`__puus` 自动续期保活**、三入口直链质量打分与 `save_as_top_fids` 精准定位。
+  - **UC 网盘**：与夸克同构接入 `pc-api.uc.cn`（无需 OpenList），同样支持免转存直链（失败回退转存）、`__puus` 自动续期保活与三入口质量打分。
+  - **APP 口令支持**：直接粘贴形如 `/~xxxxxxxxxx~:/` 的纯口令整段文案，后台自动先还原为标准夸克 / UC 分享链接（仅在不含链接时触发第三方「星海」接口的 `step=parse`，**不发送任何 Cookie**，可在配置中随时关闭或替换 Key）。
 - **多用户与一次性验证码**
   - 支持长期账号密码登录（PBKDF2-SHA256 哈希 + JWT 会话，禁用/删码即时吊销）。
   - 支持**一次性验证码登录**：单码限完整提取一次（数据库原子占位，防并发重放），提取完成后该码不可再用于 `/api/extract/*`，但已提取的页面仍可完成下载。
@@ -101,7 +106,7 @@
 1. **为什么需要转存？**  
    百度与夸克均不允许直接对他人分享链接签发高速 CDN 直链，只有自己网盘内的文件才能获取下载直链。因此站点会先用站长账号将用户勾选的文件转存到站长网盘（默认 `/来自Bot`），取到直链后再按保留时长自动清理。
 2. **百度链路**：`share/verify` → 解析分享页 `<script id="locals-data">` JSON（旧版 `yunData`/`locals.mset` 兜底）→ 转存 → 延时扫描定位本次 `fs_id` → 通过 OpenList 获取 `access_token` 并三端点回退取直链 → OpenList 整理目录。
-3. **夸克链路**：纯口令先还原 `pwdId` → `sharepage/token` + `sharepage/detail` → `sharepage/save` 转存并轮询 `save_as_top_fids` → 获取加速令牌 → `file/download`（PC 优先，失败可回退移动端）返回直链及配套 `Cookie` / `UA`。
+3. **夸克 / UC 链路**：纯口令先还原分享 ID → `sharepage/token` + `sharepage/detail` → 默认优先免转存调用 `file/download`（携带 `fids_token`/`pwd_id`/`stoken`，三入口按质量与剩余有效期打分）；失败或关闭开关时自动回退 `sharepage/save` 转存并轮询 `save_as_top_fids`。具备长效 `__pus` 时会定时及在 `401/412` 下自动续期 `__puus` 并落盘。
 
 ---
 
@@ -137,8 +142,11 @@ docker compose restart
 | `admin_user` / `admin_pass` | `"admin"` / 随机强密码 | 首次启动自动建号，登录后请尽快修改密码 |
 | `baidu_cookies` | `""` | 百度网盘完整 Cookie（自动提取 BDUSS / STOKEN） |
 | `save_dir` | `"/来自Bot"` | 百度转存目录 |
-| `quark_cookies` | `""` | 夸克网盘完整 Cookie（无需 OpenList） |
-| `quark_save_dir` | `"/来自Bot"` | 夸克转存目录 |
+| `quark_cookies` | `""` | 夸克网盘完整 Cookie（含 `__pus` 可自动续期 `__puus`，无需 OpenList） |
+| `quark_save_dir` | `"/来自Bot"` | 夸克兜底转存目录 |
+| `quark_transfer_free` | `true` | 夸克 / UC 是否优先使用免转存直链（失败自动回退转存） |
+| `uc_cookies` | `""` | UC 网盘完整 Cookie（含 `__pus` 可自动续期 `__puus`，无需 OpenList） |
+| `uc_save_dir` | `"/来自Bot"` | UC 兜底转存目录 |
 | `quark_kouling_enabled` | `true` | 是否启用夸克 APP 纯口令还原 |
 | `quark_kouling_api_url` | 星海接口 | 口令解析服务地址（仅 `step=parse`，不传 Cookie） |
 | `quark_kouling_api_key` | 公开共享 Key | 来源于 [Cloudn](https://github.com/mengangs/Cloudn) / [YunX](https://github.com/CYQawa/YunX)，轮换时可在此替换 |
