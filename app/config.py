@@ -24,6 +24,11 @@ DEFAULTS = {
     "save_dir": "/来自Bot",
     "quark_cookies": "",
     "quark_save_dir": "/来自Bot",
+    # 夸克 / UC 分享默认优先免转存直链（不占站长网盘空间；接口拒签/失败自动回退转存）
+    "quark_transfer_free": True,
+    # UC 网盘（与夸克同构，无需 OpenList；API 主机为 pc-api.uc.cn）
+    "uc_cookies": "",
+    "uc_save_dir": "/来自Bot",
     # 夸克口令解析（仅纯口令无链接时调用第三方「星海」服务；只发口令文字，不发任何 Cookie）
     # api_key 为 Cloudn / YunX 开源仓库公开内置的共享 Key，服务端轮换或想禁用时可在此修改
     "quark_kouling_enabled": True,

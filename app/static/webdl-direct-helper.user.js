@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         直链提取站 · 直连下载助手
 // @namespace    webdl-direct-helper
-// @version      1.3.0
-// @description  为「直链提取站」提供油猴特权下载：绕过浏览器 CORS/UA/Cookie 限制，多线程直接下载百度/夸克网盘文件（LinkSwift 同款机制）。仅响应本站页面的下载指令，不主动发起任何请求。
+// @version      1.3.1
+// @description  为「直链提取站」提供油猴特权下载：绕过浏览器 CORS/UA/Cookie 限制，多线程直接下载百度/夸克/UC网盘文件。仅响应本站页面的下载指令，不主动发起任何请求。
 // @author       webdl
 // @match        http://127.0.0.1:9600/*
 // @match        http://localhost:9600/*
@@ -75,7 +75,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '1.3.0';
+  const VERSION = '1.3.1';
   const PROTO = 2;
   const gm = (typeof GM_xmlhttpRequest === 'function')
     ? GM_xmlhttpRequest
@@ -543,8 +543,10 @@
         opts.anonymous = true;
         opts.fetch = true;
         opts.headers.Cookie = ck;
-        opts.headers.Origin = 'https://pan.quark.cn';
-        opts.headers.Referer = 'https://pan.quark.cn/';
+        let isUc = false;
+        try { isUc = /(?:^|\.)uc\.cn$/i.test(new URL(opts.url || '').hostname); } catch (e) {}
+        opts.headers.Origin = isUc ? 'https://drive.uc.cn' : 'https://pan.quark.cn';
+        opts.headers.Referer = isUc ? 'https://drive.uc.cn/' : 'https://pan.quark.cn/';
       } else if (ckMode === 'header-anon' || (ckMode === 'auto' && /Violentmonkey/i.test(getHandlerName()))) {
         opts.anonymous = true;
         opts.headers.Cookie = ck;
@@ -931,7 +933,7 @@
       if (!supportRange) { await singleShot(); return; }
 
       let isQuark = false;
-      try { isQuark = /(?:^|\.)quark\.cn$/i.test(new URL(url).hostname); } catch (e) {}
+      try { isQuark = /(?:^|\.)(?:quark\.cn|uc\.cn)$/i.test(new URL(url).hostname); } catch (e) {}
       if (!isQuark) isQuark = !!extractCookieHeader(headers).ck;
 
       const workerThreads = isQuark ? 3 : THREADS;

@@ -139,10 +139,15 @@ async def get_settings(request: Request):
             "extract_cooldown_seconds": cfg.get("extract_cooldown_seconds", 30),
             "otp_ttl_minutes": cfg.get("otp_ttl_minutes", 60),
             "save_dir_quark": cfg.get("quark_save_dir", ""),
+            "save_dir_uc": cfg.get("uc_save_dir", ""),
+            "quark_transfer_free": bool(cfg.get("quark_transfer_free", True)),
             "openlist_url": cfg.get("openlist_url", ""),
             "openlist_pan_path": cfg.get("openlist_pan_path", ""),
             "cookie_configured": bool(cfg.get("baidu_cookies")),
             "quark_cookie_configured": bool(cfg.get("quark_cookies")),
+            "uc_cookie_configured": bool(cfg.get("uc_cookies")),
+            "quark_puus": request.app.state.quark.puus_status(),
+            "uc_puus": request.app.state.uc.puus_status(),
             "bot_api_key": cfg.get("bot_api_key", ""),
         },
     }
@@ -154,7 +159,8 @@ async def update_settings(body: dict, request: Request):
     cfg = request.app.state.cfg
     editable = ["site_name", "save_dir", "file_retention_hours",
                 "max_files_per_extract", "extract_cooldown_seconds",
-                "otp_ttl_minutes", "quark_save_dir"]
+                "otp_ttl_minutes", "quark_save_dir", "uc_save_dir",
+                "quark_transfer_free"]
     # 数值项校验（int 且合理范围）
     int_limits = {
         "file_retention_hours": (0, 24 * 365),
@@ -167,7 +173,9 @@ async def update_settings(body: dict, request: Request):
         if k not in body:
             continue
         v = body[k]
-        if k in int_limits:
+        if k == "quark_transfer_free":
+            v = bool(v)
+        elif k in int_limits:
             lo, hi = int_limits[k]
             try:
                 v = int(v)
@@ -178,7 +186,7 @@ async def update_settings(body: dict, request: Request):
         else:
             v = str(v)[:100]
         # 目录项：必须以 / 开头且不是根（根目录会被自动清理误删全盘旧文件）
-        if k in ("save_dir", "quark_save_dir"):
+        if k in ("save_dir", "quark_save_dir", "uc_save_dir"):
             if not v.startswith("/") or len(v) < 2:
                 raise HTTPException(400, f"{k} 必须是以 / 开头的非根路径")
         cfg[k] = v
@@ -229,3 +237,34 @@ async def update_quark_cookies(body: dict, request: Request):
     with open(CONFIG_PATH, "w", encoding="utf-8") as f:
         json.dump(save, f, ensure_ascii=False, indent=2)
     return {"success": True}
+
+
+@router.post("/uc-cookies")
+async def update_uc_cookies(body: dict, request: Request):
+    auth.require_admin(request)
+    cookies = (body.get("uc_cookies") or "").strip()
+    if not cookies:
+        raise HTTPException(400, "Cookie 不能为空")
+    cfg = request.app.state.cfg
+    cfg["uc_cookies"] = cookies
+    request.app.state.uc.update_cookie(cookies)
+    import json
+    from ..config import CONFIG_PATH
+    save = {k: cfg[k] for k in cfg if k not in ("data_dir", "db_path")}
+    with open(CONFIG_PATH, "w", encoding="utf-8") as f:
+        json.dump(save, f, ensure_ascii=False, indent=2)
+    return {"success": True}
+
+
+@router.post("/refresh-puus")
+async def refresh_puus(body: dict, request: Request):
+    """手动触发夸克或 UC 的 __puus 自动续期（不回显任何 Cookie 值）。"""
+    auth.require_admin(request)
+    drive = str((body or {}).get("drive") or "quark").strip().lower()
+    if drive not in ("quark", "uc"):
+        raise HTTPException(400, "drive 必须是 quark 或 uc")
+    client = request.app.state.uc if drive == "uc" else request.app.state.quark
+    if not client.cookie:
+        raise HTTPException(400, f"{drive} Cookie 尚未配置")
+    ok = await client.refresh_puus(force=True)
+    return {"success": ok, "drive": drive, "status": client.puus_status()}

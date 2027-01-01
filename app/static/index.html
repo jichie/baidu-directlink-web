@@ -4,7 +4,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>直链提取 · 百度 / 夸克网盘</title>
+<title>直链提取 · 百度 / 夸克 / UC 网盘</title>
 <script>
 (function(){try{var t=localStorage.getItem('webdl_theme');if(t==='dark')document.documentElement.setAttribute('data-theme','dark');}catch(e){}})();
 </script>
@@ -774,7 +774,7 @@ code{
       </span>
       <h1 class="login-title">直链提取</h1>
     </div>
-    <p class="login-sub">百度网盘 · 夸克网盘</p>
+    <p class="login-sub">百度网盘 · 夸克网盘 · UC网盘</p>
 
     <div class="seg-tabs" role="tablist">
       <button class="seg-tab login-tab on" data-tab="acct" type="button">账号登录</button>
@@ -848,11 +848,11 @@ code{
     <section id="panel1" class="narrow">
       <div class="hero-head">
         <h2 class="hero-title">粘贴分享链接</h2>
-        <p class="hero-sub">支持百度网盘与夸克网盘（含夸克 APP 分享口令），整段文案原样粘贴即可自动识别提取码。</p>
+        <p class="hero-sub">支持百度、夸克（含 APP 口令）与 UC 网盘，整段文案原样粘贴即可自动识别提取码。</p>
       </div>
 
       <div class="paste-card">
-        <textarea id="shareInput" placeholder="粘贴分享链接、提取码或夸克口令…&#10;例如：https://pan.baidu.com/s/1xxxxxx 提取码: ab12 或 /~xxxxxxxxxx~:/"></textarea>
+        <textarea id="shareInput" placeholder="粘贴分享链接、提取码或夸克口令…&#10;例如：pan.baidu.com/s/1xxx、pan.quark.cn/s/xxx 或 drive.uc.cn/s/xxx"></textarea>
         <div class="paste-foot">
           <div class="live-detect" id="liveDetect">等待粘贴链接</div>
           <div class="paste-foot-acts">
@@ -944,7 +944,7 @@ code{
         </div>
         <div class="notice warn" id="helperUpdateBanner" style="display:none;align-items:center;justify-content:space-between;flex-wrap:wrap">
           <span id="helperUpdateText">检测到油猴直接下载脚本为旧版，建议更新后再试。</span>
-          <a class="btn btn-xs btn-primary" id="btnHelperBannerUpdate" href="/webdl-direct-helper.user.js?v=1.3.0" target="_blank" rel="noopener">立即更新</a>
+          <a class="btn btn-xs btn-primary" id="btnHelperBannerUpdate" href="/webdl-direct-helper.user.js?v=1.3.1" target="_blank" rel="noopener">立即更新</a>
         </div>
 
         <div class="res-toolbar">
@@ -1090,9 +1090,9 @@ code{
             <span>油猴直接下载脚本</span>
             <span class="tag" id="dirCardTag" style="margin-left:auto">未安装</span>
           </div>
-          <p class="set-desc">安装配套油猴脚本后，结果页可直接在浏览器内多线程下载网盘文件（支持百度与夸克），不经过本站中转且不限 100MB。</p>
+          <p class="set-desc">安装配套油猴脚本后，结果页可直接在浏览器内多线程下载网盘文件（支持百度、夸克与 UC），不经过本站中转且不限 100MB。</p>
           <div class="set-acts" style="margin-top:0">
-            <a class="btn btn-primary btn-sm" id="btnInstallHelper" href="/webdl-direct-helper.user.js?v=1.3.0" target="_blank" rel="noopener">安装脚本</a>
+            <a class="btn btn-primary btn-sm" id="btnInstallHelper" href="/webdl-direct-helper.user.js?v=1.3.1" target="_blank" rel="noopener">安装脚本</a>
             <button class="btn btn-sm" id="btnCopyHelper" type="button">复制脚本地址</button>
             <button class="btn btn-ghost btn-sm" id="btnReprobeHelper" type="button">重新检测</button>
           </div>
@@ -1435,11 +1435,17 @@ const ICON_QUARK = '<svg class="drive-ico" width="13" height="13" viewBox="0 0 1
   + '<path d="M10.35 4A4.5 4.5 0 0 1 11.9 7.4" stroke="#00B8FF" stroke-width="1.8" stroke-linecap="round"/>'
   + '<path d="M10.4 10.4 13.3 13.3" stroke="#00B8FF" stroke-width="1.95" stroke-linecap="round"/>'
   + '</svg>';
+const ICON_UC = '<svg class="drive-ico" width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true">'
+  + '<rect x="1.5" y="1.5" width="13" height="13" rx="3.5" fill="#FF7A00" fill-opacity=".14" stroke="#FF7A00" stroke-width="1.35"/>'
+  + '<text x="8" y="11" text-anchor="middle" font-size="7.2" font-weight="700" fill="#E86500" font-family="system-ui,sans-serif">UC</text>'
+  + '</svg>';
 
 function driveBadgeHtml(drive, fullName = false, extraStyle = '') {
-  const isQuark = String(drive || 'baidu') === 'quark';
-  const ico = isQuark ? ICON_QUARK : ICON_BAIDU;
-  const label = isQuark ? (fullName ? '夸克网盘' : '夸克') : (fullName ? '百度网盘' : '百度');
+  const dk = String(drive || 'baidu').toLowerCase();
+  let ico = ICON_BAIDU;
+  let label = fullName ? '百度网盘' : '百度';
+  if (dk === 'quark') { ico = ICON_QUARK; label = fullName ? '夸克网盘' : '夸克'; }
+  else if (dk === 'uc') { ico = ICON_UC; label = fullName ? 'UC网盘' : 'UC'; }
   return '<span class="tag tag-drive"' + (extraStyle ? ' style="' + extraStyle + '"' : '') + '>' + ico + '<span>' + label + '</span></span>';
 }
 
@@ -1493,13 +1499,15 @@ async function copyText(text, okMsg = '已复制', silent = false) {
 /* ============ 复制直链 User-Agent 提示弹窗 ============ */
 let linkTipItems = [];
 function openLinkTipModal(d, copied) {
-  const isQuark = d && d.drive === 'quark';
+  const dk = String((d && d.drive) || 'baidu').toLowerCase();
+  const isQkLike = dk === 'quark' || dk === 'uc';
   const ua = (d && d.ua) || 'pan.baidu.com';
   const hasCookie = !!(d && d.cookie);
   $('#linkTipDot').className = 'dot ' + (copied ? 'ok' : 'warn');
   $('#linkTipTitle').textContent = copied ? '直链已复制' : '请手动复制直链';
-  if (isQuark || hasCookie) {
-    $('#linkTipDesc').textContent = '手动下载夸克直链时，需手动输入以下 User-Agent 与 Cookie 才能下载：';
+  if (isQkLike || hasCookie) {
+    const nm = dk === 'uc' ? 'UC' : '夸克';
+    $('#linkTipDesc').textContent = '手动下载' + nm + '直链时，需手动输入以下 User-Agent 与 Cookie 才能下载：';
   } else {
     $('#linkTipDesc').textContent = '手动下载直链时，需手动输入 User-Agent：' + ua + ' 才能下载：';
   }
@@ -1638,7 +1646,7 @@ function consumePendingShare() {
   updateLiveDetect();
   goStep(1);
   switchView('extract');
-  if (/pan\.(baidu\.com|quark\.cn)/i.test(text) || isQuarkKouling(text)) {
+  if (detectDriveUrl(text) || isQuarkKouling(text)) {
     toast('已填入记录链接，正在解析…', 'info');
     $('#btnParse').click();
   } else {
@@ -1767,9 +1775,25 @@ $('#btnRestart2').addEventListener('click', () => { resetAppState(false); if (!s
 $('#btnRestart3').addEventListener('click', () => { resetAppState(false); if (!session || !session.otp) loadHistory(); });
 
 /* ============ 步骤一：智能识别与解析 ============ */
+function detectDriveUrl(txt) {
+  const t = String(txt || '').trim();
+  if (!t) return '';
+  const m = t.match(/https?:\/\/[^\s"'<>，。；、）】]+/i)
+    || t.match(/(?:[\w-]+\.)*(?:baidu\.com|quark\.cn|uc\.cn)\/[^\s"'<>，。；、）】]+/i);
+  if (!m) return '';
+  const raw = /^https?:\/\//i.test(m[0]) ? m[0] : ('https://' + m[0]);
+  try {
+    const h = new URL(raw).hostname.toLowerCase();
+    if (/(?:^|\.)uc\.cn$/.test(h)) return 'uc';
+    if (/(?:^|\.)quark\.cn$/.test(h)) return 'quark';
+    if (/(?:^|\.)baidu\.com$/.test(h)) return 'baidu';
+  } catch (e) {}
+  return '';
+}
+
 function isQuarkKouling(txt) {
   const t = String(txt || '').trim();
-  if (!t || t.length > 200 || /https?:\/\//i.test(t) || /pan\.(baidu\.com|quark\.cn)/i.test(t)) return false;
+  if (!t || t.length > 200 || /https?:\/\//i.test(t) || detectDriveUrl(t)) return false;
   if (/\/~[A-Za-z0-9]+~:\/?/.test(t)) return true;
   return /夸克/.test(t) && /(分享|获取|口令|打开)/.test(t);
 }
@@ -1779,16 +1803,15 @@ function updateLiveDetect() {
   $('#btnClearInput').style.display = txt ? 'inline-flex' : 'none';
   const el = $('#liveDetect');
   if (!txt) { el.textContent = '等待粘贴链接'; return; }
-  const isBaidu = /pan\.baidu\.com/i.test(txt);
-  const isQuark = /pan\.quark\.cn/i.test(txt);
-  const isKouling = !isBaidu && !isQuark && isQuarkKouling(txt);
-  const pwdM = txt.match(/(?:提取码|密码|pwd)\s*[：:=]?\s*([a-zA-Z0-9]{4})/i);
-  if (isBaidu || isQuark || isKouling) {
-    el.innerHTML = driveBadgeHtml(isBaidu ? 'baidu' : 'quark', true)
+  const drv = detectDriveUrl(txt);
+  const isKouling = !drv && isQuarkKouling(txt);
+  const pwdM = txt.match(/(?<![\/A-Za-z0-9])(?:提取码|密码|pwd)\s*[：:=]?\s*([a-zA-Z0-9]{4})/i);
+  if (drv || isKouling) {
+    el.innerHTML = driveBadgeHtml(drv || 'quark', true)
       + (isKouling ? '<span class="tag">口令</span>' : '')
       + (pwdM ? '<span class="tag mono">提取码 ' + esc(pwdM[1]) + '</span>' : '');
   } else {
-    el.textContent = '未检测到百度 / 夸克链接或口令';
+    el.textContent = '未检测到百度 / 夸克 / UC 链接或口令';
   }
 }
 $('#shareInput').addEventListener('input', updateLiveDetect);
@@ -2027,7 +2050,8 @@ $('#btnRun').addEventListener('click', async () => {
   runExtract();
 });
 
-const PHASES = ['正在转存到网盘…', '正在扫描转存结果…', '正在提取直链…', '正在整理结果…', '即将完成…'];
+const PHASES_BAIDU = ['正在转存到网盘…', '正在扫描转存结果…', '正在提取直链…', '正在整理结果…', '即将完成…'];
+const PHASES_QK = ['正在尝试免转存直链…', '正在向网盘请求直链…', '如需转存将自动回退…', '即将完成…'];
 let phaseTimer = null;
 
 async function runExtract() {
@@ -2035,11 +2059,12 @@ async function runExtract() {
   $('#resultBox').style.display = 'none';
   $('#runErr').classList.remove('show');
   $('#btnBackTo2').style.display = 'none';
+  const phases = (parseRes && (parseRes.drive === 'quark' || parseRes.drive === 'uc')) ? PHASES_QK : PHASES_BAIDU;
   let pi = 0;
-  $('#runPhase').textContent = PHASES[0];
+  $('#runPhase').textContent = phases[0];
   phaseTimer = setInterval(() => {
-    if (pi < PHASES.length - 1) pi += 1;
-    $('#runPhase').textContent = PHASES[pi];
+    if (pi < phases.length - 1) pi += 1;
+    $('#runPhase').textContent = phases[pi];
   }, 4000);
 
   const payload = {
@@ -2077,13 +2102,21 @@ function updateResultSummary(customSub) {
     || ('共 ' + resultLinks.length + ' 个文件' + (total > 0 ? ' · ' + fmtSize(total) : ''));
 }
 
+let lastTransferFree = false;
 function showResults(res) {
   $('#runBox').style.display = 'none';
   $('#resultBox').style.display = 'block';
   resultLinks = res.dlinks || [];
+  lastTransferFree = !!res.transfer_free;
   $('#otpDoneBanner').style.display = res.otp_done ? 'flex' : 'none';
   if (!res.reused) $('#reuseBanner').style.display = 'none';
-  updateResultSummary(res.otp_done ? (res.message || '') : '');
+  let sub = res.otp_done ? (res.message || '') : '';
+  if (!sub && lastTransferFree) {
+    let total = 0;
+    for (const d of resultLinks) total += getFileSize(d, String(d.name || '').split('/').pop());
+    sub = '共 ' + resultLinks.length + ' 个文件' + (total > 0 ? ' · ' + fmtSize(total) : '') + ' · 免转存';
+  }
+  updateResultSummary(sub);
   renderDlList();
   refreshAllChannelUI();
   saveStateNow();
@@ -2161,8 +2194,11 @@ async function apiDownload(d, base, btn) {
     const r = await fetch('/api/download/ticket', {
       method: 'POST', credentials: 'include', signal: ctrl.signal,
       headers: { 'Content-Type': 'application/json' },
-      body: d.drive === 'quark'
-        ? JSON.stringify({ drive: 'quark', name: base, fs_id: d.fs_id, size: sz })
+      body: (d.drive === 'quark' || d.drive === 'uc')
+        ? JSON.stringify(Object.assign(
+            { drive: d.drive, name: base, fs_id: d.fs_id, size: sz },
+            d.transfer_free ? { transfer_free: true, pwd_id: d.pwd_id || '', stoken: d.stoken || '', fid_token: d.fid_token || '' } : {}
+          ))
         : JSON.stringify({ name: base, path: d.path || d.fullPath || '', fs_id: d.fs_id, size: sz }),
     });
     if (!r.ok) {
@@ -2300,7 +2336,7 @@ function saveBlob(blob, name) {
 
 /* ============ 油猴直连下载 ============ */
 const HELPER_URL = '/webdl-direct-helper.user.js';
-const HELPER_LATEST = '1.3.0';
+const HELPER_LATEST = '1.3.1';
 const directDL = { ready: false, version: '', threads: 0, proto: 0 };
 const directTasks = new Map();
 let directProbeTimer = null;
@@ -2412,8 +2448,8 @@ function directDownload(d, base, btn) {
     }, 4000);
     return;
   }
-  const headers = d.drive === 'quark'
-    ? { 'User-Agent': d.ua || '', 'Cookie': d.cookie || '' }
+  const headers = (d.drive === 'quark' || d.drive === 'uc')
+    ? Object.assign({ 'User-Agent': d.ua || '', 'Cookie': d.cookie || '' }, d.referer ? { 'Referer': d.referer } : {})
     : { 'User-Agent': 'pan.baidu.com' };
   const task = { btn: btn || null, old: btn ? btn.textContent : '', ts: Date.now(), accepted: false, meter: makeSpeedMeter() };
   directTasks.set(base, task);
@@ -3084,6 +3120,7 @@ async function pushOne(d, profile) {
     if (s.secret) headers['X-Api-Token'] = s.secret;
     const extraHeader = { 'User-Agent': ua };
     if (d.cookie) extraHeader['Cookie'] = d.cookie;
+    if (d.referer) extraHeader['Referer'] = d.referer;
     const opts = { name: baseName };
     if (s.dir) opts.path = s.dir;
     try {
@@ -3118,6 +3155,7 @@ async function pushOne(d, profile) {
   params.push([d.dlink]);
   const hdr = ['User-Agent: ' + ua];
   if (d.cookie) hdr.push('Cookie: ' + d.cookie);
+  if (d.referer) hdr.push('Referer: ' + d.referer);
   const opts = { out: baseName, header: hdr };
   if (s.dir) opts.dir = s.dir;
   params.push(opts);
@@ -3375,7 +3413,7 @@ function reextractHistory(btn) {
   updateLiveDetect();
   goStep(1);
   switchView('extract');
-  if (/pan\.(baidu\.com|quark\.cn)/i.test(url) || isQuarkKouling(url)) {
+  if (detectDriveUrl(url) || isQuarkKouling(url)) {
     toast('已填入历史链接，正在重新解析…', 'info');
     $('#btnParse').click();
   } else {

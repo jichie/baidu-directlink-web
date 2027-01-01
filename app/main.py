@@ -24,11 +24,37 @@ CFG = load_config()
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 STATIC_DIR = os.path.join(BASE_DIR, "static")
 
+_cfg_lock = threading.Lock()
+
+
+def _persist_rotated_cookie(drive: str, old_cookie: str, new_cookie: str):
+    """__puus 自动续期后原子写回 data/config.json（仅当配置未被管理员手动覆盖）。"""
+    key = "uc_cookies" if drive == "uc" else "quark_cookies"
+    if not new_cookie or new_cookie == old_cookie:
+        return
+    with _cfg_lock:
+        if CFG.get(key) != old_cookie:
+            return
+        CFG[key] = new_cookie
+        try:
+            import json as _json
+            from .config import CONFIG_PATH
+            _save = {k: CFG[k] for k in CFG if k not in ("data_dir", "db_path")}
+            tmp = CONFIG_PATH + ".tmp"
+            with open(tmp, "w", encoding="utf-8") as f:
+                _json.dump(_save, f, ensure_ascii=False, indent=2)
+            os.replace(tmp, CONFIG_PATH)
+            print(f"[keepalive] {drive} __puus 已自动续期并落盘", flush=True)
+        except Exception as e:
+            print(f"[keepalive] {drive} Cookie 落盘失败: {e}", flush=True)
+
+
 app = FastAPI(title=CFG.get("site_name", "直链提取站"))
 
 app.state.cfg = CFG
 app.state.baidu = BaiduClient(CFG)
-app.state.quark = QuarkClient(CFG.get("quark_cookies", ""))
+app.state.quark = QuarkClient(CFG.get("quark_cookies", ""), drive="quark", on_cookie_rotated=_persist_rotated_cookie)
+app.state.uc = QuarkClient(CFG.get("uc_cookies", ""), drive="uc", on_cookie_rotated=_persist_rotated_cookie)
 app.state.otp_used = set()
 
 auth.set_secret(CFG["secret_key"])
@@ -73,6 +99,11 @@ def app_state_quark() -> QuarkClient:
     return app.state.quark
 
 
+def app_state_uc() -> QuarkClient:
+    """download_router 取共享 UC QuarkClient。"""
+    return app.state.uc
+
+
 _NO_CACHE = {"Cache-Control": "no-cache, no-store, must-revalidate", "Pragma": "no-cache"}
 
 
@@ -102,31 +133,49 @@ async def admin_page():
     return FileResponse(os.path.join(STATIC_DIR, "admin.html"), headers=_NO_CACHE)
 
 
-# ---------------- 后台清理线程 ----------------
+# ---------------- 后台清理与保活线程 ----------------
 
 def _cleanup_loop():
-    """每小时清理一次过期网盘文件（百度 + 夸克）+ 过期验证码记录。"""
-    from .config import CONFIG_PATH
+    """每 30 分钟检查一次 __puus 保活续期（内部 90 分钟节流）；每小时清理过期文件与缓存。"""
+    tick = 0
     while True:
-        time.sleep(3600)
+        time.sleep(1800)
+        tick += 1
         try:
-            retention = int(CFG.get("file_retention_hours", 0) or 0)
-            if retention > 0:
-                client = app.state.baidu
-                if asyncio.run(client.refresh_access_token()) and client.access_token:
-                    deleted = client.cleanup_old_files(retention, client.access_token)
-                    if deleted:
-                        print(f"[cleanup] 百度已删除 {deleted} 个过期文件")
-                # 夸克同样按 file_retention_hours 清理（无需 OpenList）
-                quark = app.state.quark
-                if quark.cookie:
-                    q_deleted = asyncio.run(
-                        quark.cleanup_old_files(CFG.get("quark_save_dir", "/来自Bot"), retention)
-                    )
-                    if q_deleted:
-                        print(f"[cleanup] 夸克已删除 {q_deleted} 个过期文件")
-            db.clear_expired_otps()
-            db.clear_old_transfer_cache(db.cache_window_hours(CFG))
+            # 1) 夸克 / UC __puus 自动续期
+            for label, client in (("夸克", app.state.quark), ("UC", app.state.uc)):
+                if client.cookie and client.puus_status().get("has_pus"):
+                    ok = asyncio.run(client.keep_alive())
+                    if not ok:
+                        st = client.puus_status()
+                        if st.get("last_error"):
+                            print(f"[keepalive] {label}续期失败: {st['last_error']}", flush=True)
+
+            # 2) 每小时执行一次过期文件与缓存清理
+            if tick % 2 == 0:
+                retention = int(CFG.get("file_retention_hours", 0) or 0)
+                if retention > 0:
+                    client = app.state.baidu
+                    if asyncio.run(client.refresh_access_token()) and client.access_token:
+                        deleted = client.cleanup_old_files(retention, client.access_token)
+                        if deleted:
+                            print(f"[cleanup] 百度已删除 {deleted} 个过期文件")
+                    quark = app.state.quark
+                    if quark.cookie:
+                        q_deleted = asyncio.run(
+                            quark.cleanup_old_files(CFG.get("quark_save_dir", "/来自Bot"), retention)
+                        )
+                        if q_deleted:
+                            print(f"[cleanup] 夸克已删除 {q_deleted} 个过期文件")
+                    uc = app.state.uc
+                    if uc.cookie:
+                        u_deleted = asyncio.run(
+                            uc.cleanup_old_files(CFG.get("uc_save_dir", "/来自Bot"), retention)
+                        )
+                        if u_deleted:
+                            print(f"[cleanup] UC 已删除 {u_deleted} 个过期文件")
+                db.clear_expired_otps()
+                db.clear_old_transfer_cache(db.cache_window_hours(CFG))
         except Exception as e:
             print(f"[cleanup] 失败: {e}")
 

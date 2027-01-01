@@ -1,15 +1,15 @@
-"""下载路由：NAS 中转流式下载（浏览器直下百度 dlink 不可行——UA 硬校验，实测全部 403）。
+"""下载路由：NAS 中转流式下载（支持百度 / 夸克 / UC）。
 
-方案：后端持有 UA 代理拉流，浏览器侧表现为普通 HTTP 下载（支持 Range 续传）。
-凭证不出 NAS：ticket 为签名票据（JWT），不含任何百度凭证本身。
-
-重要：dlink 的 sign 有短时效（实测远短于标称 8h，可能几十分钟即 403 sign error），
-因此 ticket 只存 fs_id + path，下载时实时用 access_token 换新 dlink。
+方案：后端持有 UA/Cookie/Referer 代理拉流，浏览器侧表现为普通 HTTP 下载（支持 Range 续传）。
+凭证不出 NAS：ticket 为签名票据（JWT），只存文件标识（不存直链 URL，防短时效和 SSRF）。
+对于夸克/UC 免转存条目，票据额外存 pwd_id/stoken/fid_token，下载时实时签发直链。
 """
 from __future__ import annotations
 
+import asyncio
 import re
 import time
+import urllib.parse
 
 import aiohttp
 import jwt
@@ -27,7 +27,7 @@ _MAX_API_DOWNLOAD_BYTES = 100 * 1024 * 1024
 
 
 def make_ticket(name: str, path: str, fs_id: int, size: int, username: str) -> str:
-    """签发 30 分钟有效的下载票据（只存文件标识，不存会过期的 dlink）。"""
+    """签发 30 分钟有效的百度下载票据（只存文件标识，不存会过期的 dlink）。"""
     return jwt.encode(
         {"n": name, "p": path, "f": fs_id, "s": size, "u": username,
          "iat": int(time.time()), "exp": int(time.time()) + 1800},
@@ -37,27 +37,29 @@ def make_ticket(name: str, path: str, fs_id: int, size: int, username: str) -> s
 
 @router.post("/ticket")
 async def issue_ticket(body: dict, request: Request):
-    """用文件标识换下载票据（需要登录）。
-
-    drive=baidu：票据存 fs_id，下载时实时换取（dlink 短时效）。
-    drive=quark：票据同样只存 fid——不封存客户端提交的 URL（SSRF 面），
-                 下载时服务端用管理员 Cookie 实时签发直链并代拉。
-    """
+    """用文件标识换下载票据（需要登录）。"""
     user = auth.require_user(request)
     name = (body.get("name") or "download").strip()[:200]
     size = int(body.get("size") or 0)
     if size > _MAX_API_DOWNLOAD_BYTES:
         raise HTTPException(400, "API 下载仅支持 100MB 以内文件，大文件请使用「推送到下载器」")
-    drive = (body.get("drive") or "baidu").strip()
+    drive = (body.get("drive") or "baidu").strip().lower()
 
-    if drive == "quark":
+    if drive in ("quark", "uc"):
         fid = str(body.get("fs_id") or body.get("fid") or "").strip()
-        if not fid or len(fid) > 64 or not re.fullmatch(r"[0-9a-zA-Z]+", fid):
+        if not fid or len(fid) > 64 or not re.fullmatch(r"[0-9a-zA-Z_-]+", fid):
             raise HTTPException(400, "缺少文件标识（fid）")
-        return {"success": True, "ticket": jwt.encode(
-            {"n": name, "f": fid, "s": size, "u": user["username"], "v": "quark",
-             "iat": int(time.time()), "exp": int(time.time()) + 1800},
-            auth.SECRET, algorithm="HS256")}
+        claims = {
+            "n": name, "f": fid, "s": size, "u": user["username"], "v": drive,
+            "iat": int(time.time()), "exp": int(time.time()) + 1800,
+        }
+        if body.get("transfer_free"):
+            pwd_id = str(body.get("pwd_id") or "").strip()
+            stoken = str(body.get("stoken") or "").strip()
+            fid_token = str(body.get("fid_token") or "").strip()
+            if pwd_id and stoken and fid_token:
+                claims.update({"tf": 1, "pw": pwd_id[:128], "st": stoken[:512], "ft": fid_token[:512]})
+        return {"success": True, "ticket": jwt.encode(claims, auth.SECRET, algorithm="HS256")}
 
     path = (body.get("path") or "").strip()
     fs_id = int(body.get("fs_id") or 0)
@@ -67,9 +69,7 @@ async def issue_ticket(body: dict, request: Request):
 
 
 async def _fresh_dlink(fs_id: int) -> str:
-    """实时换取新 dlink（缓存 token 失效自动刷新重试，同步方法放线程池跑）。"""
-    import asyncio
-
+    """实时换取百度新 dlink（缓存 token 失效自动刷新重试）。"""
     from ..main import app_state_client
     client = app_state_client()
     was_cached = bool(client.access_token and time.time() < client._token_expire)
@@ -93,21 +93,27 @@ async def _fresh_dlink(fs_id: int) -> str:
     return dlinks[0]["dlink"]
 
 
-async def _fresh_quark_dlink(fid: str) -> tuple:
-    """服务端用管理员 Cookie 实时签发夸克直链，返回 (dlink, cookie, ua)。"""
-    import asyncio
+async def _fresh_quark_like_dlink(drive: str, fid: str, *, transfer_free: bool = False,
+                                  pwd_id: str = "", stoken: str = "", fid_token: str = "") -> tuple:
+    """服务端实时签发夸克 / UC 直链，返回 (dlink, cookie, ua, referer)。"""
+    from ..main import app_state_quark, app_state_uc
+    client = app_state_uc() if drive == "uc" else app_state_quark()
+    label = "UC" if drive == "uc" else "夸克"
+    if not client.cookie:
+        raise HTTPException(502, f"{label} Cookie 未配置")
 
-    from ..main import app_state_quark
-    quark = app_state_quark()
-    if not quark.cookie:
-        raise HTTPException(502, "夸克 Cookie 未配置")
-    loop = asyncio.get_running_loop()
-    dlinks, err = await loop.run_in_executor(
-        None, lambda: asyncio.run(quark.get_dlinks([{"name": "f", "fid": fid}])))
+    if transfer_free and pwd_id and stoken and fid_token:
+        dlinks, err, _ = await client.get_share_dlinks(
+            [{"name": "f", "fid": fid, "fid_token": fid_token}], pwd_id, stoken
+        )
+    else:
+        dlinks, err = await client.get_dlinks([{"name": "f", "fid": fid}])
+
     if not dlinks:
-        raise HTTPException(502, f"获取夸克下载地址失败: {err or '未知'}")
+        raise HTTPException(502, f"获取{label}下载地址失败: {err or '未知'}")
     d = dlinks[0]
-    return d["dlink"], d.get("cookie", ""), d.get("ua", "")
+    return d["dlink"], d.get("cookie", ""), d.get("ua", ""), d.get("referer", client.referer)
+
 
 @router.get("/file")
 async def download_file(ticket: str, request: Request):
@@ -118,15 +124,25 @@ async def download_file(ticket: str, request: Request):
         raise HTTPException(403, "下载票据无效或已过期，请重新提取后再试")
     name = payload["n"]
     size = int(payload.get("s") or 0)
+    drive = payload.get("v")
 
-    if payload.get("v") == "quark":
+    if drive in ("quark", "uc"):
         fid = payload.get("f")
         if not fid:
             raise HTTPException(403, "票据缺少文件标识，请重新提取")
-        dlink, ck, ua = await _fresh_quark_dlink(fid)
+        dlink, ck, ua, ref = await _fresh_quark_like_dlink(
+            drive,
+            fid,
+            transfer_free=bool(payload.get("tf")),
+            pwd_id=payload.get("pw", ""),
+            stoken=payload.get("st", ""),
+            fid_token=payload.get("ft", ""),
+        )
         headers = {"User-Agent": ua or _UA_PAN}
         if ck:
             headers["Cookie"] = ck
+        if ref:
+            headers["Referer"] = ref
     else:
         fs_id = int(payload.get("f") or 0)
         if not fs_id:
@@ -161,7 +177,6 @@ async def download_file(ticket: str, request: Request):
             out_headers["Content-Length"] = cl
             out_headers["Accept-Ranges"] = "bytes"
 
-    import urllib.parse
     quoted = urllib.parse.quote(name)
     out_headers["Content-Disposition"] = f"attachment; filename*=UTF-8''{quoted}"
     ctype = upstream.headers.get("Content-Type", "application/octet-stream")
@@ -176,7 +191,6 @@ async def download_file(ticket: str, request: Request):
             async for chunk in upstream.content.iter_chunked(_CHUNK):
                 served += len(chunk)
                 if served > _MAX_API_DOWNLOAD_BYTES + 1024 * 1024:
-                    # 硬限制：实际字节超限（含 1MB 头部余量）即中断，防 size=0 绕过
                     raise HTTPException(413, "文件超出 API 下载大小上限")
                 yield chunk
         finally:

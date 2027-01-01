@@ -576,6 +576,14 @@ td .sub{font-size:12px;color:var(--ink-3)}
           <div class="field"><label for="stMaxFiles">单次最多提取文件数</label><input id="stMaxFiles" type="number" min="1"></div>
           <div class="field"><label for="stCooldown">提取冷却秒数</label><input id="stCooldown" type="number" min="0"></div>
           <div class="field"><label for="stOtpTtl">验证码有效期（分钟）</label><input id="stOtpTtl" type="number" min="1"></div>
+          <div class="field"><label for="stQuarkSaveDir">夸克转存目录（兜底）</label><input id="stQuarkSaveDir" placeholder="如 /来自Bot"></div>
+          <div class="field"><label for="stUcSaveDir">UC 转存目录（兜底）</label><input id="stUcSaveDir" placeholder="如 /来自Bot"></div>
+        </div>
+        <div style="margin-top:12px">
+          <label style="display:inline-flex;align-items:center;gap:8px;cursor:pointer;font-size:13px">
+            <input type="checkbox" id="stTransferFree" style="width:auto;margin:0">
+            <span>夸克 / UC 分享优先使用免转存直链（不占站长网盘空间，失败自动回退转存）</span>
+          </label>
         </div>
         <div class="form-actions">
           <button class="btn btn-primary btn-sm" type="button" id="btnSaveSettings">保存设置</button>
@@ -613,7 +621,26 @@ td .sub{font-size:12px;color:var(--ink-3)}
         </div>
         <div class="form-actions">
           <button class="btn btn-primary btn-sm" type="button" id="btnSaveQuarkCookies">保存 Cookie</button>
-          <span class="hint">pan.quark.cn → F12 → Network → 复制完整 Cookie（不依赖 OpenList）。</span>
+          <button class="btn btn-sm" type="button" id="btnRefreshQuarkPuus">续期 __puus</button>
+          <span class="hint">pan.quark.cn → F12 → Network → 复制完整 Cookie（含 __pus 可自动续期 __puus）。</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h3 class="card-title">UC 网盘 Cookie</h3>
+            <p class="card-sub"><span class="dot" id="ucDot" style="margin-right:6px"></span><span id="ucState">未知</span></p>
+          </div>
+        </div>
+        <div class="field">
+          <label for="ucText">Cookie 全文</label>
+          <textarea id="ucText" rows="3" placeholder="粘贴完整 UC 网盘 Cookie 字符串"></textarea>
+        </div>
+        <div class="form-actions">
+          <button class="btn btn-primary btn-sm" type="button" id="btnSaveUcCookies">保存 Cookie</button>
+          <button class="btn btn-sm" type="button" id="btnRefreshUcPuus">续期 __puus</button>
+          <span class="hint">drive.uc.cn → F12 → Network → 复制完整 Cookie（含 __pus 可自动续期 __puus）。</span>
         </div>
       </div>
 
@@ -1092,12 +1119,25 @@ async function loadSettings() {
     $('#stMaxFiles').value = s.max_files_per_extract != null ? s.max_files_per_extract : '';
     $('#stCooldown').value = s.extract_cooldown_seconds != null ? s.extract_cooldown_seconds : '';
     $('#stOtpTtl').value = s.otp_ttl_minutes != null ? s.otp_ttl_minutes : '';
+    $('#stQuarkSaveDir').value = s.save_dir_quark || '/来自Bot';
+    $('#stUcSaveDir').value = s.save_dir_uc || '/来自Bot';
+    $('#stTransferFree').checked = s.quark_transfer_free !== false;
+
+    const fmtPuus = (p) => {
+      if (!p) return '';
+      if (!p.has_pus) return '（缺 __pus，无法自动续期）';
+      if (p.last_refresh_ok === true) return '（__puus 自动续期正常）';
+      if (p.last_refresh_ok === false && p.last_error) return '（续期失败：' + p.last_error + '）';
+      return '（支持 __puus 自动续期）';
+    };
 
     $('#ckDot').className = 'dot ' + (s.cookie_configured ? 'ok' : 'bad');
     $('#ckState').textContent = s.cookie_configured ? '已配置' : '未配置（无法提取）';
     $('#qkDot').className = 'dot ' + (s.quark_cookie_configured ? 'ok' : 'bad');
-    $('#qkState').textContent = s.quark_cookie_configured ? '已配置' : '未配置（夸克不可用）';
-    $('#navSetDot').className = 'dot ' + ((s.cookie_configured && s.quark_cookie_configured) ? 'ok' : (s.cookie_configured ? 'ok' : 'bad'));
+    $('#qkState').textContent = s.quark_cookie_configured ? ('已配置' + fmtPuus(s.quark_puus)) : '未配置（夸克不可用）';
+    $('#ucDot').className = 'dot ' + (s.uc_cookie_configured ? 'ok' : 'bad');
+    $('#ucState').textContent = s.uc_cookie_configured ? ('已配置' + fmtPuus(s.uc_puus)) : '未配置（UC 不可用）';
+    $('#navSetDot').className = 'dot ' + (s.cookie_configured || s.quark_cookie_configured || s.uc_cookie_configured ? 'ok' : 'bad');
 
     $('#olUrl').textContent = s.openlist_url || '—';
     $('#olPath').textContent = s.openlist_pan_path || '—';
@@ -1113,6 +1153,9 @@ $('#btnSaveSettings').addEventListener('click', async () => {
     max_files_per_extract: Number($('#stMaxFiles').value || 50),
     extract_cooldown_seconds: Number($('#stCooldown').value || 0),
     otp_ttl_minutes: Number($('#stOtpTtl').value || 60),
+    quark_save_dir: $('#stQuarkSaveDir').value.trim(),
+    uc_save_dir: $('#stUcSaveDir').value.trim(),
+    quark_transfer_free: !!$('#stTransferFree').checked,
   };
   try { await api('/api/admin/settings', { method: 'POST', body: JSON.stringify(body) }); toast('设置已保存', 'ok'); loadSettings(); }
   catch (err) { toast(err.message, 'err'); }
@@ -1135,6 +1178,34 @@ $('#btnSaveQuarkCookies').addEventListener('click', async () => {
   try { await api('/api/admin/quark-cookies', { method: 'POST', body: JSON.stringify({ quark_cookies: ck }) }); toast('Cookie 已保存', 'ok'); $('#qkText').value = ''; loadSettings(); }
   catch (err) { toast(err.message, 'err'); }
 });
+
+$('#btnSaveUcCookies').addEventListener('click', async () => {
+  const ck = $('#ucText').value.trim();
+  if (!ck) { toast('Cookie 不能为空', 'err'); return; }
+  const ok = await confirmDlg('保存 UC Cookie', '将覆盖现有 UC Cookie 并立即生效，确定保存吗？', '保存');
+  if (!ok) return;
+  try { await api('/api/admin/uc-cookies', { method: 'POST', body: JSON.stringify({ uc_cookies: ck }) }); toast('Cookie 已保存', 'ok'); $('#ucText').value = ''; loadSettings(); }
+  catch (err) { toast(err.message, 'err'); }
+});
+
+async function triggerRefreshPuus(drive, btn) {
+  btn.disabled = true;
+  const old = btn.textContent;
+  btn.textContent = '续期中…';
+  try {
+    const res = await api('/api/admin/refresh-puus', { method: 'POST', body: JSON.stringify({ drive }) });
+    if (res.success) toast((drive === 'uc' ? 'UC' : '夸克') + ' __puus 续期成功', 'ok');
+    else toast((drive === 'uc' ? 'UC' : '夸克') + ' 续期失败：' + ((res.status && res.status.last_error) || '未知原因'), 'err');
+    loadSettings();
+  } catch (err) {
+    toast(err.message, 'err');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = old;
+  }
+}
+$('#btnRefreshQuarkPuus').addEventListener('click', (e) => triggerRefreshPuus('quark', e.currentTarget));
+$('#btnRefreshUcPuus').addEventListener('click', (e) => triggerRefreshPuus('uc', e.currentTarget));
 
 $('#btnCopyBotKey').addEventListener('click', () => {
   const key = (settingsCache && settingsCache.bot_api_key) || '';

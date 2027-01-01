@@ -23,34 +23,41 @@ _cooldowns: dict = {}
 
 
 def _detect_drive(share_text: str) -> str:
-    """按链接或口令特征识别网盘类型：quark / baidu。"""
-    if "pan.quark.cn" in share_text or QuarkClient.is_kouling(share_text):
+    """按链接主机名或口令特征识别网盘类型：uc / quark / baidu。"""
+    detected = QuarkClient.detect_drive_from_text(share_text)
+    if detected in ("uc", "quark"):
+        return detected
+    if QuarkClient.is_kouling(share_text):
         return "quark"
     return "baidu"
 
 
-async def _resolve_quark_share_text(share_text: str, quark: QuarkClient, cfg: dict) -> tuple[str, dict | None]:
-    """若输入为纯夸克口令，则先还原为标准链接；返回 (处理后文本, 口令元信息或 None)。"""
-    if "pan.quark.cn" in share_text or not QuarkClient.is_kouling(share_text):
-        return share_text, None
+async def _resolve_quark_share_text(share_text: str, quark: QuarkClient, cfg: dict) -> tuple[str, dict | None, str | None]:
+    """若输入为纯夸克/UC口令，则先还原为标准链接；返回 (处理后文本, 口令元信息或 None, 识别到的网盘或 None)。"""
+    if QuarkClient.detect_drive_from_text(share_text) in ("quark", "uc") or not QuarkClient.is_kouling(share_text):
+        return share_text, None, None
     kr = await quark.resolve_kouling(share_text, cfg)
     if not kr.get("success"):
-        raise HTTPException(400, kr.get("error", "夸克口令解析失败"))
+        raise HTTPException(400, kr.get("error", "口令解析失败"))
     # 若原口令文本同时附带了提取码，保留到合成文本中供 parse_share_link 使用
     m_pwd = re.search(r"(?:提取码|密码|访问码)[：:\s]*([0-9a-zA-Z]{4})", share_text, re.IGNORECASE)
     resolved = kr["url"] + (f" 提取码:{m_pwd.group(1)}" if m_pwd else "")
-    return resolved, kr
+    return resolved, kr, kr.get("drive") or "quark"
+
+
+def _get_quark_like_client(request: Request, drive: str) -> QuarkClient:
+    return request.app.state.uc if drive == "uc" else request.app.state.quark
 
 
 @router.post("/parse")
 async def parse_share(body: dict, request: Request):
-    """第一步：解析分享链接，返回文件树（平铺 + 目录浏览）。支持百度/夸克。"""
+    """第一步：解析分享链接，返回文件树（平铺 + 目录浏览）。支持百度 / 夸克 / UC。"""
     user = auth.require_user(request)
     share_text = (body.get("share_text") or "").strip()
     if not share_text:
         raise HTTPException(400, "请输入分享链接")
 
-    # parse 也限速：解析会以管理员 Cookie 对百度/夸克发多条请求，高频会触发风控
+    # parse 也限速：解析会以管理员 Cookie 对网盘发多条请求，高频会触发风控
     # 键独立于 run（parse:u / run:u），避免正常流程 parse→选文件→run 撞冷却
     pcd = int(request.app.state.cfg.get("extract_cooldown_seconds", 30))
     now = time.time()
@@ -62,18 +69,25 @@ async def parse_share(body: dict, request: Request):
     drive = _detect_drive(share_text)
     loop = asyncio.get_running_loop()
 
-    if drive == "quark":
-        quark: QuarkClient = request.app.state.quark
-        if not quark.cookie:
-            raise HTTPException(400, "站点未配置夸克网盘 Cookie，请联系管理员")
-        effective_text, kr = await _resolve_quark_share_text(share_text, quark, request.app.state.cfg)
-        qe = QuarkExtractor(quark, request.app.state.cfg)
+    if drive in ("quark", "uc"):
+        effective_text, kr = share_text, None
+        if drive == "quark" and QuarkClient.detect_drive_from_text(share_text) is None and QuarkClient.is_kouling(share_text):
+            effective_text, kr, k_drive = await _resolve_quark_share_text(
+                share_text, request.app.state.quark, request.app.state.cfg
+            )
+            if k_drive in ("quark", "uc"):
+                drive = k_drive
+        client_qk = _get_quark_like_client(request, drive)
+        label = "UC" if drive == "uc" else "夸克"
+        if not client_qk.cookie:
+            raise HTTPException(400, f"站点未配置 {label} 网盘 Cookie，请联系管理员")
+        qe = QuarkExtractor(client_qk, request.app.state.cfg)
         lr = await qe.list_share(effective_text)
         if not lr.get("success"):
             raise HTTPException(400, lr.get("error", "解析失败"))
         files, tree = lr["files"], lr.get("tree") or lr["files"]
         resp = {
-            "success": True, "drive": "quark",
+            "success": True, "drive": drive,
             "total_files": len(files),
             "tree": _slim_quark(tree, with_children=True),
             "tree_full": _slim_quark(tree),
@@ -88,7 +102,7 @@ async def parse_share(body: dict, request: Request):
     client: BaiduClient = request.app.state.baidu
     parsed = client.parse_share_link(share_text)
     if not parsed["surl"]:
-        raise HTTPException(400, "未识别到分享链接（支持百度网盘 / 夸克网盘）")
+        raise HTTPException(400, "未识别到分享链接（支持百度网盘 / 夸克网盘 / UC网盘）")
 
     lr = await loop.run_in_executor(
         None, client.list_share_files, parsed["surl"], parsed["pwd"]
@@ -153,7 +167,7 @@ async def extract_history(request: Request, page: int = 1, page_size: int = 15):
             "id": r["id"],
             "source": "cache",
             "reusable": reusable,
-            "drive": r.get("drive") or ("quark" if "pan.quark.cn" in share else "baidu"),
+            "drive": r.get("drive") or _detect_drive(share),
             "share_url": share,
             "save_dir": r.get("save_dir", ""),
             "file_count": len(r.get("files") or []),
@@ -176,7 +190,7 @@ async def extract_history(request: Request, page: int = 1, page_size: int = 15):
             "id": "rec:" + str(r["id"]),
             "source": "record",
             "reusable": False,
-            "drive": "quark" if "pan.quark.cn" in share else "baidu",
+            "drive": _detect_drive(share),
             "share_url": share,
             "save_dir": "",
             "file_count": int(r.get("file_count") or len(names)),
@@ -225,11 +239,12 @@ async def reuse_transfer(body: dict, request: Request):
         raise HTTPException(410, f"该记录已超过 {hours} 小时，请重新提取")
 
     drive = rec.get("drive") or "baidu"
-    if drive == "quark":
-        quark: QuarkClient = request.app.state.quark
-        if not quark.cookie:
-            raise HTTPException(400, "站点未配置夸克网盘 Cookie，请联系管理员")
-        extractor = QuarkExtractor(quark, request.app.state.cfg)
+    if drive in ("quark", "uc"):
+        client_qk = _get_quark_like_client(request, drive)
+        label = "UC" if drive == "uc" else "夸克"
+        if not client_qk.cookie:
+            raise HTTPException(400, f"站点未配置 {label} 网盘 Cookie，请联系管理员")
+        extractor = QuarkExtractor(client_qk, request.app.state.cfg)
     else:
         client: BaiduClient = request.app.state.baidu
         extractor = Extractor(client, request.app.state.cfg)
@@ -329,12 +344,18 @@ async def run_extract(body: dict, request: Request):
     if total > max_files:
         raise HTTPException(400, f"单次最多提取 {max_files} 个文件（当前 {total}）")
 
-    if drive == "quark":
-        quark: QuarkClient = request.app.state.quark
-        if not quark.cookie:
-            raise HTTPException(400, "站点未配置夸克网盘 Cookie，请联系管理员")
-        share_text, _ = await _resolve_quark_share_text(share_text, quark, request.app.state.cfg)
-        extractor = QuarkExtractor(quark, request.app.state.cfg)
+    if drive in ("quark", "uc"):
+        if drive == "quark" and QuarkClient.detect_drive_from_text(share_text) is None and QuarkClient.is_kouling(share_text):
+            share_text, _, k_drive = await _resolve_quark_share_text(
+                share_text, request.app.state.quark, request.app.state.cfg
+            )
+            if k_drive in ("quark", "uc"):
+                drive = k_drive
+        client_qk = _get_quark_like_client(request, drive)
+        label = "UC" if drive == "uc" else "夸克"
+        if not client_qk.cookie:
+            raise HTTPException(400, f"站点未配置 {label} 网盘 Cookie，请联系管理员")
+        extractor = QuarkExtractor(client_qk, request.app.state.cfg)
     else:
         client: BaiduClient = request.app.state.baidu
         extractor = Extractor(client, request.app.state.cfg)
@@ -368,8 +389,8 @@ async def run_extract(body: dict, request: Request):
                   names if ok else [],
                   "" if ok else result.get("error", ""))
 
-    # 成功提取后记录转存结果，供保留期内复用（不重新转存）
-    if ok:
+    # 成功提取后记录转存结果，供保留期内复用（免转存未写入站长网盘，不写复用缓存）
+    if ok and not result.get("transfer_free"):
         try:
             path_by_fsid = {it.get("fs_id"): it.get("path")
                             for it in (result.get("files") or [])
