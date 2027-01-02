@@ -10,8 +10,19 @@ DATA_DIR = os.path.join(BASE_DIR, "data")
 CONFIG_PATH = os.path.join(DATA_DIR, "config.json")
 DB_PATH = os.path.join(DATA_DIR, "hub.db")
 
+ALL_DRIVES = ("baidu", "quark", "uc", "c139", "tianyi")
+DRIVE_LABELS = {
+    "baidu": "百度网盘",
+    "quark": "夸克网盘",
+    "uc": "UC 网盘",
+    "c139": "移动云盘",
+    "tianyi": "天翼云盘",
+}
+
 DEFAULTS = {
-    "site_name": "直链提取站",
+    "site_name": "直链提取",
+    "site_icon": "",             # 左上角自定义图标：图片 URL / 站内上传路径 / Emoji；留空使用默认图标
+    "enabled_drives": list(ALL_DRIVES),  # 开启直链提取的网盘列表
     # 服务
     "host": "0.0.0.0",
     "port": 9600,
@@ -91,3 +102,14 @@ def load_config() -> dict:
     cfg["data_dir"] = DATA_DIR
     cfg["db_path"] = DB_PATH
     return cfg
+
+
+def get_enabled_drives(cfg: dict) -> list[str]:
+    """返回已开启的网盘列表（按规范顺序去重）；旧配置缺省时默认全开。"""
+    raw = cfg.get("enabled_drives")
+    if raw is None:
+        return list(ALL_DRIVES)
+    if not isinstance(raw, (list, tuple, set)):
+        return list(ALL_DRIVES)
+    allowed = {str(x).strip().lower() for x in raw}
+    return [d for d in ALL_DRIVES if d in allowed]

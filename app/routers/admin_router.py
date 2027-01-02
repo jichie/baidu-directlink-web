@@ -1,11 +1,16 @@
 """后台管理路由：记录 / 用户 / 验证码 / 设置。"""
 from __future__ import annotations
 
+import base64
+import json
+import os
+import re
 import time
 
 from fastapi import APIRouter, HTTPException, Request
 
 from .. import auth, db, updater
+from ..config import ALL_DRIVES, CONFIG_PATH, DATA_DIR, get_enabled_drives
 from ..version import APP_VERSION, GITHUB_REPO
 
 router = APIRouter(prefix="/api/admin", tags=["admin"],
@@ -134,6 +139,8 @@ async def get_settings(request: Request):
         "success": True,
         "settings": {
             "site_name": cfg.get("site_name", ""),
+            "site_icon": cfg.get("site_icon", ""),
+            "enabled_drives": get_enabled_drives(cfg),
             "save_dir": cfg.get("save_dir", ""),
             "file_retention_hours": cfg.get("file_retention_hours", 0),
             "max_files_per_extract": cfg.get("max_files_per_extract", 50),
@@ -168,7 +175,7 @@ async def get_settings(request: Request):
 async def update_settings(body: dict, request: Request):
     auth.require_admin(request)
     cfg = request.app.state.cfg
-    editable = ["site_name", "save_dir", "file_retention_hours",
+    editable = ["site_name", "site_icon", "enabled_drives", "save_dir", "file_retention_hours",
                 "max_files_per_extract", "extract_cooldown_seconds",
                 "otp_ttl_minutes", "quark_save_dir", "uc_save_dir",
                 "c139_save_dir", "tianyi_save_dir",
@@ -185,7 +192,24 @@ async def update_settings(body: dict, request: Request):
         if k not in body:
             continue
         v = body[k]
-        if k in ("quark_transfer_free", "c139_transfer_free", "update_auto_check"):
+        if k == "enabled_drives":
+            if not isinstance(v, list):
+                raise HTTPException(400, "enabled_drives 必须是列表")
+            allowed = {str(x).strip().lower() for x in v}
+            cleaned = [d for d in ALL_DRIVES if d in allowed]
+            if not cleaned:
+                raise HTTPException(400, "至少需要开启一个网盘")
+            v = cleaned
+        elif k == "site_icon":
+            v = str(v or "").strip()[:500]
+            if v:
+                if re.match(r"^(?:https?://|/)", v, re.IGNORECASE):
+                    if re.search(r"[\s<>\"']", v):
+                        raise HTTPException(400, "图标地址包含非法字符")
+                else:
+                    if len(v) > 16 or re.search(r"[<>\"':/\\]", v):
+                        raise HTTPException(400, "图标仅支持图片链接（http/https/相对路径）或简短 Emoji")
+        elif k in ("quark_transfer_free", "c139_transfer_free", "update_auto_check"):
             v = bool(v)
         elif k in int_limits:
             lo, hi = int_limits[k]
@@ -206,8 +230,6 @@ async def update_settings(body: dict, request: Request):
     # save_dir 变更即时生效（BaiduClient.__init__ 只读一次）
     request.app.state.baidu.save_dir = cfg.get("save_dir", "/来自Bot")
     # 百度 Cookie 单独接口（避免 settings 页面意外覆盖）
-    import json
-    from ..config import CONFIG_PATH
     save = {k: cfg[k] for k in cfg if k not in ("data_dir", "db_path")}
     try:
         with open(CONFIG_PATH, "w", encoding="utf-8") as f:
@@ -215,6 +237,75 @@ async def update_settings(body: dict, request: Request):
     except Exception as e:
         raise HTTPException(500, f"保存配置失败: {e}")
     return {"success": True, "changed": changed}
+
+
+_ALLOWED_ICON_MIMES = {
+    "image/png": "png",
+    "image/jpeg": "jpg",
+    "image/jpg": "jpg",
+    "image/webp": "webp",
+    "image/gif": "gif",
+    "image/x-icon": "ico",
+    "image/vnd.microsoft.icon": "ico",
+}
+
+
+def _detect_icon_ext(raw: bytes) -> str | None:
+    if raw.startswith(b"\x89PNG\r\n\x1a\n"):
+        return "png"
+    if raw.startswith(b"\xff\xd8\xff"):
+        return "jpg"
+    if len(raw) >= 12 and raw[:4] == b"RIFF" and raw[8:12] == b"WEBP":
+        return "webp"
+    if raw.startswith((b"GIF87a", b"GIF89a")):
+        return "gif"
+    if raw.startswith(b"\x00\x00\x01\x00"):
+        return "ico"
+    return None
+
+
+@router.post("/site-icon")
+async def upload_site_icon(body: dict, request: Request):
+    """上传自定义站点左上角图标（base64 Data URL，限 1MB，仅允许安全位图格式）。"""
+    auth.require_admin(request)
+    data_url = str((body or {}).get("data_url") or "").strip()
+    m = re.match(r"^data:([a-zA-Z0-9.+/-]+);base64,([A-Za-z0-9+/=\s]+)$", data_url)
+    if not m:
+        raise HTTPException(400, "无效的图片数据")
+    mime = m.group(1).lower()
+    if mime not in _ALLOWED_ICON_MIMES:
+        raise HTTPException(400, "仅支持 PNG / JPG / WebP / GIF / ICO 格式图片")
+    try:
+        raw = base64.b64decode(m.group(2), validate=True)
+    except Exception:
+        raise HTTPException(400, "图片 Base64 解码失败")
+    if not raw or len(raw) > 1024 * 1024:
+        raise HTTPException(400, "图标文件不能超过 1MB")
+    ext = _detect_icon_ext(raw)
+    if not ext:
+        raise HTTPException(400, "图片内容校验失败，请上传有效的 PNG/JPG/WebP/GIF/ICO 文件")
+
+    os.makedirs(DATA_DIR, exist_ok=True)
+    for old_ext in ("png", "jpg", "webp", "gif", "ico"):
+        old_path = os.path.join(DATA_DIR, f"site_icon.{old_ext}")
+        if old_ext != ext and os.path.exists(old_path):
+            try:
+                os.remove(old_path)
+            except OSError:
+                pass
+    target = os.path.join(DATA_DIR, f"site_icon.{ext}")
+    tmp = target + ".tmp"
+    with open(tmp, "wb") as f:
+        f.write(raw)
+    os.replace(tmp, target)
+
+    cfg = request.app.state.cfg
+    icon_url = f"/api/site/icon?v={int(time.time())}"
+    cfg["site_icon"] = icon_url
+    save = {k: cfg[k] for k in cfg if k not in ("data_dir", "db_path")}
+    with open(CONFIG_PATH, "w", encoding="utf-8") as f:
+        json.dump(save, f, ensure_ascii=False, indent=2)
+    return {"success": True, "site_icon": icon_url}
 
 
 @router.post("/baidu-cookies")

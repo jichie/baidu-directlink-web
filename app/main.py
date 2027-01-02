@@ -6,7 +6,7 @@ import os
 import threading
 import time
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 
@@ -17,7 +17,7 @@ from .c139_client import C139Client
 from .quark_client import QuarkClient
 from .tianyi_client import TianyiClient
 from .bot_api import router as bot_router
-from .config import load_config
+from .config import DATA_DIR, get_enabled_drives, load_config
 from .routers.admin_router import router as admin_router
 from .routers.auth_router import router as auth_router
 from .routers.download_router import router as download_router
@@ -139,11 +139,62 @@ async def helper_script():
     )
 
 
-def _render_html(filename: str) -> HTMLResponse:
-    """注入当前版本号（单一来源 app/version.py），避免静态页面硬编码过期。"""
+_ICON_MEDIA_TYPES = {
+    "png": "image/png",
+    "jpg": "image/jpeg",
+    "webp": "image/webp",
+    "gif": "image/gif",
+    "ico": "image/x-icon",
+}
+
+
+def _site_info_payload() -> dict:
     ver = APP_VERSION if APP_VERSION.startswith("v") else f"v{APP_VERSION}"
+    return {
+        "site_name": (CFG.get("site_name") or "").strip() or "直链提取",
+        "site_icon": (CFG.get("site_icon") or "").strip(),
+        "enabled_drives": get_enabled_drives(CFG),
+        "app_version": ver,
+    }
+
+
+@app.get("/api/site/info")
+async def site_info():
+    """免鉴权站点公开元信息（左上角名称、图标、开启的网盘列表与版本）。"""
+    return {"success": True, **_site_info_payload()}
+
+
+@app.get("/api/site/icon")
+async def site_icon_file():
+    """免鉴权返回管理员上传的自定义站点图标。"""
+    for ext, media in _ICON_MEDIA_TYPES.items():
+        path = os.path.join(DATA_DIR, f"site_icon.{ext}")
+        if os.path.isfile(path):
+            return FileResponse(
+                path,
+                media_type=media,
+                headers={"Cache-Control": "public, max-age=86400"},
+            )
+    raise HTTPException(404, "未上传自定义图标")
+
+
+def _render_html(filename: str) -> HTMLResponse:
+    """注入当前版本号与站点公开配置，避免静态页面硬编码过期或首屏闪烁。"""
+    import json as _json
+    info = _site_info_payload()
+    ver = info["app_version"]
+    info_json = (
+        _json.dumps(info, ensure_ascii=False)
+        .replace("<", "\\u003c")
+        .replace(">", "\\u003e")
+        .replace("&", "\\u0026")
+    )
     with open(os.path.join(STATIC_DIR, filename), "r", encoding="utf-8") as f:
-        html = f.read().replace("__APP_VERSION__", ver)
+        html = (
+            f.read()
+            .replace("__APP_VERSION__", ver)
+            .replace("__SITE_INFO_JSON__", info_json)
+        )
     return HTMLResponse(html, headers=_NO_CACHE)
 
 

@@ -1,6 +1,6 @@
 # Baidu / Quark / UC / 139 / 189 DirectLink Web（直链提取站）
 
-![version](https://img.shields.io/badge/version-v1.5.0-blue) ![license](https://img.shields.io/badge/license-MIT-green)
+![version](https://img.shields.io/badge/version-v1.5.1-blue) ![license](https://img.shields.io/badge/license-MIT-green)
 
 一个面向**自用与熟人分享**的**百度 / 夸克 / UC / 移动云盘（139）/ 天翼云盘（189）**多用户直链提取 Web 站点，支持管理员登录自动检测 GitHub 更新与在线更新。
 
@@ -141,7 +141,9 @@ docker compose restart
 
 | 配置项 | 默认值 | 说明 |
 |---|---|---|
-| `site_name` | `"直链提取站"` | 站点显示名称 |
+| `site_name` | `"直链提取"` | 左上角品牌名称与站点显示名称（后台可自定义） |
+| `site_icon` | `""` | 左上角自定义图标（图片 URL / 上传路径 / Emoji，留空用默认图标） |
+| `enabled_drives` | 全部 5 个网盘 | 开启直链提取的网盘列表（`baidu`/`quark`/`uc`/`c139`/`tianyi`，后台可按需开关） |
 | `host` / `port` | `"0.0.0.0"` / `9600` | 监听地址与端口 |
 | `secret_key` | 自动生成 | JWT 签名密钥，修改会使所有登录态失效 |
 | `admin_user` / `admin_pass` | `"admin"` / 随机强密码 | 首次启动自动建号，登录后请尽快修改密码 |

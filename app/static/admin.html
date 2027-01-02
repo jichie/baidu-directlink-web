@@ -7,6 +7,7 @@
 <title>后台管理 · 直链提取</title>
 <script>
 (function(){try{var t=localStorage.getItem('webdl_theme');if(t==='dark')document.documentElement.setAttribute('data-theme','dark');}catch(e){}})();
+window.__SITE_INFO__ = __SITE_INFO_JSON__;
 </script>
 <style>
 :root{
@@ -202,6 +203,10 @@ code{font-family:var(--mono);font-size:12.5px;background:var(--surface-soft);pad
   position:absolute;right:-2px;bottom:-2px;width:8px;height:8px;border-radius:50%;
   background:var(--brand-bright);border:2px solid var(--bar);
 }
+.brand-ico.has-img{background:transparent;border:1px solid var(--border);overflow:hidden}
+.brand-ico.has-img .accent{display:none}
+.brand-ico-img{width:100%;height:100%;object-fit:cover;display:block;border-radius:inherit}
+.brand-ico-txt{font-size:15px;line-height:1}
 
 .top-nav{
   display:inline-flex;align-items:center;gap:2px;
@@ -416,20 +421,114 @@ td .sub{font-size:12px;color:var(--ink-3)}
   font-size:12.5px;color:var(--ink-2);line-height:1.6;
 }
 
-/* ---------- 站点设置多列面板 ---------- */
-.set-top-grid{
-  display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);
-  gap:16px;align-items:stretch;margin-bottom:22px;
+/* ---------- 站点设置多列面板（三层均衡网格 · 零嵌套灰框） ---------- */
+.set-row{
+  display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);
+  gap:16px;align-items:stretch;margin-bottom:18px;
 }
-.set-top-grid .card{margin-bottom:0}
-.set-basic-card{display:flex;flex-direction:column}
-.set-basic-card .form-actions{margin-top:auto;padding-top:16px}
+@media(min-width:1440px){
+  .set-row{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .set-row > :first-child{grid-column:span 2}
+}
+.set-row .card{margin-bottom:0;display:flex;flex-direction:column}
 .set-side-col{display:flex;flex-direction:column;gap:16px;min-width:0}
-.set-side-col .card{flex:0 0 auto}
-.set-side-col .card:last-child{flex:1 1 auto;display:flex;flex-direction:column}
+.set-side-col .card{flex:1 1 auto;margin-bottom:0;display:flex;flex-direction:column}
+.set-card-foot{margin-top:auto;padding-top:16px}
+.set-divider{height:1px;background:var(--divider);margin:16px 0}
+.set-sub-label{
+  display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap;
+  font-size:12.5px;font-weight:600;color:var(--ink-2);margin-bottom:10px;
+}
+.set-sub-label .sub{font-size:12px;font-weight:400;color:var(--ink-3)}
+
+/* 品牌标识行：左侧可点 48×48 Logo 方块 + 右侧双输入 */
+.brand-row{display:flex;align-items:flex-start;gap:16px}
+.brand-pick{
+  position:relative;width:52px;height:52px;border-radius:12px;flex:none;margin-top:20px;
+  border:1px solid var(--border-strong);background:var(--primary-bg);color:var(--primary-fg);
+  display:inline-flex;align-items:center;justify-content:center;cursor:pointer;
+  transition:border-color .14s ease,transform .14s ease;padding:0;overflow:hidden;
+}
+.brand-pick:hover{border-color:var(--ink)}
+.brand-pick.has-img,.brand-pick.has-txt{background:var(--surface-soft);color:var(--ink)}
+.brand-pick .brand-ico-img{width:100%;height:100%;object-fit:cover;display:block}
+.brand-pick .brand-ico-txt{font-size:24px;line-height:1}
+.brand-pick svg{width:22px;height:22px}
+.brand-pick-mask{
+  position:absolute;inset:0;background:rgba(0,0,0,.52);color:#fff;
+  font-size:11px;font-weight:500;display:flex;align-items:center;justify-content:center;
+  opacity:0;transition:opacity .14s ease;
+}
+.brand-pick:hover .brand-pick-mask{opacity:1}
+.brand-fields{flex:1;min-width:0;display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr);gap:12px 14px}
+.brand-fields .field{margin-bottom:0}
+.brand-preview-pill{
+  display:inline-flex;align-items:center;gap:7px;height:28px;padding:0 10px 0 6px;
+  border-radius:999px;background:var(--surface-soft);border:1px solid var(--border);
+  font-size:12.5px;font-weight:600;color:var(--ink);flex:none;
+}
+.brand-preview-pill .brand-ico{width:20px;height:20px;border-radius:5px}
+.brand-preview-pill .brand-ico svg{width:11px;height:11px}
+.brand-preview-pill .brand-ico .accent{width:6px;height:6px;right:-1px;bottom:-1px;border-width:1.5px}
+.brand-preview-pill .brand-ico-txt{font-size:12px}
+.icon-input-grp{
+  display:flex;align-items:stretch;border:1px solid var(--border-strong);border-radius:var(--r-ctrl);
+  background:var(--input-bg);overflow:hidden;transition:border-color .14s ease;
+}
+.icon-input-grp:focus-within{border-color:var(--ink)}
+.icon-input-grp input{
+  flex:1;min-width:0;border:none !important;border-radius:0 !important;
+  background:transparent !important;padding:8px 10px !important;
+}
+.icon-input-grp button{
+  border:none;border-left:1px solid var(--divider);background:transparent;
+  padding:0 10px;font-size:12px;font-weight:500;color:var(--ink-2);white-space:nowrap;
+  transition:background .12s ease,color .12s ease;
+}
+.icon-input-grp button:hover{background:var(--surface-soft);color:var(--ink)}
+
+/* 网盘直链开关网格（极简拨动开关） */
+.drive-switches{
+  display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;
+}
+.drive-sw{
+  position:relative;display:flex;align-items:center;justify-content:space-between;gap:8px;
+  padding:9px 11px;border-radius:var(--r-ctrl);border:1px solid var(--border);
+  background:var(--card-hover);cursor:pointer;user-select:none;
+  transition:border-color .14s ease,background .14s ease;min-width:0;
+}
+.drive-sw:hover{border-color:var(--border-strong)}
+.drive-sw.on{border-color:var(--brand-border);background:var(--card)}
+.drive-sw input{position:absolute;opacity:0;pointer-events:none}
+.drive-sw-left{display:inline-flex;align-items:center;gap:7px;min-width:0}
+.drive-sw-dot{width:7px;height:7px;border-radius:50%;flex:none;opacity:.45;transition:opacity .14s ease}
+.drive-sw.on .drive-sw-dot{opacity:1}
+.drive-sw-nm{font-size:12.5px;font-weight:500;color:var(--ink-3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;transition:color .14s ease}
+.drive-sw.on .drive-sw-nm{color:var(--ink);font-weight:600}
+.sw-track{
+  width:28px;height:16px;border-radius:999px;flex:none;position:relative;
+  background:var(--border-strong);transition:background .16s ease;
+}
+.sw-track::after{
+  content:'';position:absolute;top:2px;left:2px;width:12px;height:12px;border-radius:50%;
+  background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.18);transition:transform .16s var(--ease);
+}
+.drive-sw.on .sw-track{background:var(--brand)}
+[data-theme="dark"] .drive-sw.on .sw-track::after{background:#18181B}
+.drive-sw.on .sw-track::after{transform:translateX(12px)}
+.drive-sw:focus-within{outline:2px solid var(--ink);outline-offset:1px}
+
+/* 限流 4 列 + 目录 5 列紧凑表单网格 */
+.form-grid-4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px 14px}
+.form-grid-5{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px 14px}
+.form-grid-4 .field,.form-grid-5 .field{margin-bottom:0}
+.chk-list{display:flex;flex-direction:column;gap:8px;margin-top:14px}
+.chk-row{display:inline-flex;align-items:center;gap:8px;cursor:pointer;font-size:13px;color:var(--ink-2)}
+.chk-row input{width:14px;height:14px;margin:0;accent-color:var(--primary-bg);flex:none}
+
 .set-sec-head{
   display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap;
-  margin-bottom:14px;padding-top:4px;
+  margin:4px 0 14px;
 }
 .set-sec-head h3{font-size:15.5px;font-weight:600;letter-spacing:-.01em;color:var(--ink)}
 .set-sec-head p{font-size:12.5px;color:var(--ink-3)}
@@ -445,12 +544,29 @@ td .sub{font-size:12px;color:var(--ink-3)}
 }
 .cookie-card .form-actions{margin-top:14px}
 .cookie-card .cookie-hint{margin-top:9px;font-size:12px;color:var(--ink-3);line-height:1.5;min-height:3em}
+.cookie-card.is-disabled{opacity:.58}
+.cookie-card.is-disabled:hover{opacity:.88}
+.drive-off-tag{margin-left:auto;display:none}
+.cookie-card.is-disabled .drive-off-tag{display:inline-flex}
+
+@media(max-width:1279px){
+  .drive-switches{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .form-grid-4{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .form-grid-5{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
 @media(max-width:1024px){
-  .set-top-grid{grid-template-columns:minmax(0,1fr)}
+  .set-row{grid-template-columns:minmax(0,1fr)}
 }
 @media(max-width:860px){
   .cookie-grid{grid-template-columns:minmax(0,1fr)}
   .cookie-card .cookie-hint{min-height:0}
+}
+@media(max-width:640px){
+  .brand-row{flex-direction:column;gap:12px}
+  .brand-pick{margin-top:0}
+  .brand-fields{width:100%;grid-template-columns:minmax(0,1fr)}
+  .drive-switches{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .form-grid-4,.form-grid-5{grid-template-columns:minmax(0,1fr)}
 }
 @media(min-width:1440px){
   .cookie-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
@@ -530,8 +646,7 @@ td .sub{font-size:12px;color:var(--ink-3)}
   .top-btn{padding:0 13px;gap:6px}
   .top-user{padding:0 12px;max-width:170px}
   .top-right .btn-icon{width:34px;height:34px}
-  .set-top-grid{grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);gap:18px}
-  .set-side-col,.cookie-grid{gap:18px}
+  .set-row,.set-side-col,.cookie-grid{gap:18px}
   .cookie-card textarea{font-size:12.5px}
   .btn{height:36px;padding:0 16px;font-size:13.5px}
   .btn-sm{height:32px;padding:0 13px;font-size:13px}
@@ -631,13 +746,13 @@ td .sub{font-size:12px;color:var(--ink-3)}
   <button class="btn-icon login-theme-btn" id="btnThemeLogin" type="button" title="切换浅色 / 深色"></button>
   <div class="login-card">
     <div class="login-brand">
-      <span class="brand-ico" style="width:30px;height:30px" aria-hidden="true">
+      <span class="brand-ico" id="adminLoginIcon" style="width:30px;height:30px" aria-hidden="true">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
         <span class="accent" style="border-color:var(--card)"></span>
       </span>
       <h1 class="login-title">后台管理</h1>
     </div>
-    <p class="login-sub">直链提取站 · 管理员登录</p>
+    <p class="login-sub" id="adminLoginSub">直链提取站 · 管理员登录</p>
 
     <form id="lgForm">
       <div class="field"><label for="lgUser">管理员用户名</label><input id="lgUser" autocomplete="username" placeholder="请输入用户名"></div>
@@ -654,11 +769,11 @@ td .sub{font-size:12px;color:var(--ink-3)}
 <header class="topbar" id="topbar" style="display:none">
   <div class="topbar-in">
     <a class="brand" href="/">
-      <span class="brand-ico" aria-hidden="true">
+      <span class="brand-ico" id="adminBrandIcon" aria-hidden="true">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
         <span class="accent"></span>
       </span>
-      <span>后台管理</span>
+      <span id="adminBrandTitle">后台管理</span>
       <span class="brand-ver" title="当前版本">__APP_VERSION__</span>
     </a>
 
@@ -796,77 +911,147 @@ td .sub{font-size:12px;color:var(--ink-3)}
     <div class="page-head">
       <div>
         <h2>站点设置</h2>
-        <p>配置转存目录、网盘凭证、限流参数与在线更新。</p>
+        <p>自定义站点品牌与开启网盘，管理转存策略、系统状态与网盘凭证。</p>
       </div>
     </div>
 
-    <div class="set-top-grid">
-      <div class="card set-basic-card">
+    <!-- 第一行：品牌与网盘开关 + 版本与在线更新（自然等高） -->
+    <div class="set-row set-row-brand">
+      <div class="card">
         <div class="card-head">
           <div>
-            <h3 class="card-title">基本设置</h3>
-            <p class="card-sub">站点展示名、各网盘默认转存目录与防滥用限流参数</p>
+            <h3 class="card-title">品牌与网盘开关</h3>
+            <p class="card-sub">自定义前台左上角名称图标，并按需开启各网盘直链提取</p>
+          </div>
+          <span class="brand-preview-pill" title="前台左上角实时预览">
+            <span class="brand-ico" id="brandPrevIcon" aria-hidden="true"></span>
+            <span id="brandPrevName">直链提取</span>
+            <span class="brand-ver">__APP_VERSION__</span>
+          </span>
+        </div>
+
+        <div class="brand-row">
+          <button class="brand-pick" id="brandPickBtn" type="button" title="点击上传自定义图标">
+            <span id="brandPickInner" style="display:inline-flex;align-items:center;justify-content:center;width:100%;height:100%"></span>
+            <span class="brand-pick-mask">更换</span>
+          </button>
+          <input type="file" id="stIconFile" accept="image/png,image/jpeg,image/webp,image/gif,image/x-icon" style="display:none">
+          <div class="brand-fields">
+            <div class="field">
+              <label for="stSiteName">左上角名称</label>
+              <input id="stSiteName" placeholder="如 直链提取">
+            </div>
+            <div class="field">
+              <label for="stSiteIcon">左上角图标（链接 / Emoji / 留空默认）</label>
+              <div class="icon-input-grp">
+                <input type="text" id="stSiteIcon" placeholder="https://... 或 ⚡">
+                <button type="button" id="btnUploadIcon">上传</button>
+                <button type="button" id="btnResetIcon">默认</button>
+              </div>
+            </div>
           </div>
         </div>
-        <div class="form-grid">
-          <div class="field"><label for="stSiteName">站点名称</label><input id="stSiteName" placeholder="展示用站点名"></div>
-          <div class="field"><label for="stSaveDir">网盘转存目录</label><input id="stSaveDir" placeholder="如 /来自Bot"></div>
-          <div class="field"><label for="stRetention">转存文件保留小时数</label><input id="stRetention" type="number" min="0" placeholder="0 表示不清理"></div>
-          <div class="field"><label for="stMaxFiles">单次最多提取文件数</label><input id="stMaxFiles" type="number" min="1"></div>
-          <div class="field"><label for="stCooldown">提取冷却秒数</label><input id="stCooldown" type="number" min="0"></div>
-          <div class="field"><label for="stOtpTtl">验证码有效期（分钟）</label><input id="stOtpTtl" type="number" min="1"></div>
-          <div class="field"><label for="stQuarkSaveDir">夸克转存目录（兜底）</label><input id="stQuarkSaveDir" placeholder="如 /来自Bot"></div>
-          <div class="field"><label for="stUcSaveDir">UC 转存目录（兜底）</label><input id="stUcSaveDir" placeholder="如 /来自Bot"></div>
-          <div class="field"><label for="stC139SaveDir">移动云盘转存目录（兜底）</label><input id="stC139SaveDir" placeholder="如 /来自Bot"></div>
-          <div class="field"><label for="stTianyiSaveDir">天翼云盘转存目录</label><input id="stTianyiSaveDir" placeholder="如 /来自Bot"></div>
+
+        <div class="set-divider"></div>
+
+        <div class="set-sub-label">
+          <span>开启直链提取的网盘</span>
+          <span class="sub">至少保留 1 个；关闭后前台隐藏提示且后端拒绝提取</span>
         </div>
-        <div style="margin-top:14px;display:flex;flex-direction:column;gap:8px">
-          <label style="display:inline-flex;align-items:center;gap:8px;cursor:pointer;font-size:13px">
-            <input type="checkbox" id="stTransferFree" style="width:auto;margin:0">
+        <div class="drive-switches" id="enabledDrivesBox">
+          <label class="drive-sw on"><input type="checkbox" name="enDrive" value="baidu" checked><span class="drive-sw-left"><span class="drive-sw-dot" style="background:#2979FF"></span><span class="drive-sw-nm">百度</span></span><span class="sw-track" aria-hidden="true"></span></label>
+          <label class="drive-sw on"><input type="checkbox" name="enDrive" value="quark" checked><span class="drive-sw-left"><span class="drive-sw-dot" style="background:#5E5CE6"></span><span class="drive-sw-nm">夸克</span></span><span class="sw-track" aria-hidden="true"></span></label>
+          <label class="drive-sw on"><input type="checkbox" name="enDrive" value="uc" checked><span class="drive-sw-left"><span class="drive-sw-dot" style="background:#FF6B00"></span><span class="drive-sw-nm">UC</span></span><span class="sw-track" aria-hidden="true"></span></label>
+          <label class="drive-sw on"><input type="checkbox" name="enDrive" value="c139" checked><span class="drive-sw-left"><span class="drive-sw-dot" style="background:#0091EA"></span><span class="drive-sw-nm">移动</span></span><span class="sw-track" aria-hidden="true"></span></label>
+          <label class="drive-sw on"><input type="checkbox" name="enDrive" value="tianyi" checked><span class="drive-sw-left"><span class="drive-sw-dot" style="background:#F59E0B"></span><span class="drive-sw-nm">天翼</span></span><span class="sw-track" aria-hidden="true"></span></label>
+        </div>
+
+        <div class="form-actions set-card-foot">
+          <button class="btn btn-primary btn-sm" type="button" id="btnSaveBrand">保存品牌与网盘</button>
+          <span class="hint">修改后前台刷新即可生效。</span>
+        </div>
+      </div>
+
+      <div class="card" id="updateCard">
+        <div class="card-head">
+          <div>
+            <h3 class="card-title">版本与在线更新</h3>
+            <p class="card-sub"><span class="dot" id="updDot" style="margin-right:6px"></span><span id="updState">尚未检测</span></p>
+          </div>
+          <a class="btn btn-xs" id="updReleaseLink" href="https://github.com/jichie/baidu-directlink-web/releases" target="_blank" rel="noopener">Releases</a>
+        </div>
+        <div class="kv"><span class="k">当前版本</span><span class="v mono" id="updCurVer">—</span></div>
+        <div class="kv"><span class="k">最新版本</span><span class="v mono" id="updLatVer">—</span></div>
+        <div style="margin-top:12px">
+          <label class="chk-row">
+            <input type="checkbox" id="stAutoUpdate" checked>
+            <span>管理员登录时自动检测 GitHub 更新</span>
+          </label>
+        </div>
+        <pre class="upd-notes" id="updNotes" style="display:none"></pre>
+        <p class="hint" id="updProgress" style="display:none;margin-top:8px"></p>
+        <div class="set-card-foot">
+          <div class="form-actions" style="margin-top:0">
+            <button class="btn btn-sm" type="button" id="btnCheckUpdate">检查更新</button>
+            <button class="btn btn-primary btn-sm" type="button" id="btnApplyUpdate" style="display:none">立即在线更新</button>
+          </div>
+          <p class="hint" style="margin-top:8px">自动保留 data/ 与油猴脚本自定义域名，更新后容器约重启 5~15 秒。</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- 第二行：提取与转存设置 + OpenList & 机器人 API Key（自然等高） -->
+    <div class="set-row set-row-core">
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h3 class="card-title">提取与转存策略</h3>
+            <p class="card-sub">保留周期、限流阈值、各网盘转存目录及免转存优先策略</p>
+          </div>
+        </div>
+
+        <div class="set-sub-label"><span>限流与保留参数</span></div>
+        <div class="form-grid-4">
+          <div class="field"><label for="stRetention">文件保留（小时）</label><input id="stRetention" type="number" min="0" placeholder="0 不清理"></div>
+          <div class="field"><label for="stMaxFiles">单次最多文件数</label><input id="stMaxFiles" type="number" min="1"></div>
+          <div class="field"><label for="stCooldown">提取冷却（秒）</label><input id="stCooldown" type="number" min="0"></div>
+          <div class="field"><label for="stOtpTtl">验证码有效（分）</label><input id="stOtpTtl" type="number" min="1"></div>
+        </div>
+
+        <div class="set-divider"></div>
+
+        <div class="set-sub-label"><span>网盘转存目录</span><span class="sub">须以 / 开头的非根路径</span></div>
+        <div class="form-grid-5">
+          <div class="field"><label for="stSaveDir">百度网盘</label><input id="stSaveDir" placeholder="/来自Bot"></div>
+          <div class="field"><label for="stQuarkSaveDir">夸克（兜底）</label><input id="stQuarkSaveDir" placeholder="/来自Bot"></div>
+          <div class="field"><label for="stUcSaveDir">UC（兜底）</label><input id="stUcSaveDir" placeholder="/来自Bot"></div>
+          <div class="field"><label for="stC139SaveDir">移动（兜底）</label><input id="stC139SaveDir" placeholder="/来自Bot"></div>
+          <div class="field"><label for="stTianyiSaveDir">天翼云盘</label><input id="stTianyiSaveDir" placeholder="/来自Bot"></div>
+        </div>
+
+        <div class="chk-list">
+          <label class="chk-row">
+            <input type="checkbox" id="stTransferFree">
             <span>夸克 / UC 分享优先使用免转存直链（不占站长网盘空间，失败自动回退转存）</span>
           </label>
-          <label style="display:inline-flex;align-items:center;gap:8px;cursor:pointer;font-size:13px">
-            <input type="checkbox" id="stC139TransferFree" style="width:auto;margin:0">
+          <label class="chk-row">
+            <input type="checkbox" id="stC139TransferFree">
             <span>移动云盘分享优先使用免转存直链（OBS 预签名无需带 Cookie，失败自动回退转存）</span>
           </label>
         </div>
-        <div class="form-actions">
+
+        <div class="form-actions set-card-foot">
           <button class="btn btn-primary btn-sm" type="button" id="btnSaveSettings">保存设置</button>
           <span class="hint">保存后立即生效并写入服务器配置。</span>
         </div>
       </div>
 
       <div class="set-side-col">
-        <div class="card" id="updateCard">
-          <div class="card-head">
-            <div>
-              <h3 class="card-title">版本与在线更新</h3>
-              <p class="card-sub"><span class="dot" id="updDot" style="margin-right:6px"></span><span id="updState">尚未检测</span></p>
-            </div>
-            <a class="btn btn-xs" id="updReleaseLink" href="https://github.com/jichie/baidu-directlink-web/releases" target="_blank" rel="noopener">Releases</a>
-          </div>
-          <div class="kv"><span class="k">当前版本</span><span class="v mono" id="updCurVer">—</span></div>
-          <div class="kv"><span class="k">最新版本</span><span class="v mono" id="updLatVer">—</span></div>
-          <div style="margin-top:10px">
-            <label style="display:inline-flex;align-items:center;gap:8px;cursor:pointer;font-size:13px">
-              <input type="checkbox" id="stAutoUpdate" checked style="width:15px;height:15px;accent-color:var(--primary-bg)">
-              <span>管理员登录时自动检测 GitHub 更新</span>
-            </label>
-          </div>
-          <pre class="upd-notes" id="updNotes" style="display:none"></pre>
-          <p class="hint" id="updProgress" style="display:none;margin-top:8px"></p>
-          <div class="form-actions" style="margin-top:12px">
-            <button class="btn btn-sm" type="button" id="btnCheckUpdate">检查更新</button>
-            <button class="btn btn-primary btn-sm" type="button" id="btnApplyUpdate" style="display:none">立即在线更新</button>
-          </div>
-          <p class="hint" style="margin-top:8px">自动保留 data/ 与油猴脚本自定义域名，更新后容器约重启 5~15 秒。</p>
-        </div>
-
         <div class="card">
           <div class="card-head" style="margin-bottom:10px"><div><h3 class="card-title">OpenList（只读）</h3></div></div>
           <div class="kv"><span class="k">openlist_url</span><span class="v" id="olUrl">—</span></div>
           <div class="kv"><span class="k">openlist_pan_path</span><span class="v" id="olPath">—</span></div>
-          <p class="hint" style="margin-top:8px">如需修改请编辑服务器 config.json 后重启容器。</p>
+          <p class="hint set-card-foot" style="padding-top:10px">如需修改请编辑服务器 config.json 后重启容器。</p>
         </div>
 
         <div class="card">
@@ -875,7 +1060,7 @@ td .sub{font-size:12px;color:var(--ink-3)}
             <code id="botKeyVal">—</code>
             <button class="btn btn-xs" type="button" id="btnCopyBotKey">复制</button>
           </div>
-          <p class="hint" style="margin-top:8px">供 AstrBot 插件调用 /api/bot/otp 生成验证码，请勿泄露给普通用户。</p>
+          <p class="hint set-card-foot" style="padding-top:10px">供 AstrBot 插件调用 /api/bot/otp 生成验证码，请勿泄露给普通用户。</p>
         </div>
       </div>
     </div>
@@ -886,12 +1071,13 @@ td .sub{font-size:12px;color:var(--ink-3)}
     </div>
 
     <div class="cookie-grid">
-      <div class="card cookie-card">
+      <div class="card cookie-card" data-drive="baidu">
         <div class="card-head">
           <div>
             <h3 class="card-title">百度 Cookie</h3>
             <p class="card-sub"><span class="dot" id="ckDot" style="margin-right:6px"></span><span id="ckState">未知</span></p>
           </div>
+          <span class="badge off drive-off-tag">已关闭</span>
         </div>
         <div class="field">
           <label for="ckText">Cookie 全文（含 BDUSS）</label>
@@ -903,12 +1089,13 @@ td .sub{font-size:12px;color:var(--ink-3)}
         <p class="cookie-hint">pan.baidu.com → F12 → Network → 复制完整 Cookie 请求头。</p>
       </div>
 
-      <div class="card cookie-card">
+      <div class="card cookie-card" data-drive="quark">
         <div class="card-head">
           <div>
             <h3 class="card-title">夸克 Cookie</h3>
             <p class="card-sub"><span class="dot" id="qkDot" style="margin-right:6px"></span><span id="qkState">未知</span></p>
           </div>
+          <span class="badge off drive-off-tag">已关闭</span>
         </div>
         <div class="field">
           <label for="qkText">Cookie 全文</label>
@@ -921,12 +1108,13 @@ td .sub{font-size:12px;color:var(--ink-3)}
         <p class="cookie-hint">pan.quark.cn → F12 → Network → 复制完整 Cookie（含 __pus 可自动续期 __puus）。</p>
       </div>
 
-      <div class="card cookie-card">
+      <div class="card cookie-card" data-drive="uc">
         <div class="card-head">
           <div>
             <h3 class="card-title">UC 网盘 Cookie</h3>
             <p class="card-sub"><span class="dot" id="ucDot" style="margin-right:6px"></span><span id="ucState">未知</span></p>
           </div>
+          <span class="badge off drive-off-tag">已关闭</span>
         </div>
         <div class="field">
           <label for="ucText">Cookie 全文</label>
@@ -939,12 +1127,13 @@ td .sub{font-size:12px;color:var(--ink-3)}
         <p class="cookie-hint">drive.uc.cn → F12 → Network → 复制完整 Cookie（含 __pus 可自动续期 __puus）。</p>
       </div>
 
-      <div class="card cookie-card">
+      <div class="card cookie-card" data-drive="c139">
         <div class="card-head">
           <div>
             <h3 class="card-title">移动云盘 Cookie（139）</h3>
             <p class="card-sub"><span class="dot" id="c139Dot" style="margin-right:6px"></span><span id="c139State">未知</span></p>
           </div>
+          <span class="badge off drive-off-tag">已关闭</span>
         </div>
         <div class="field">
           <label for="c139Text">Cookie 全文（含 authorization 或 auth_token + ORCHES-I-ACCOUNT-ENCRYPT）</label>
@@ -957,12 +1146,13 @@ td .sub{font-size:12px;color:var(--ink-3)}
         <p class="cookie-hint">yun.139.com → F12 → Network → 复制完整 Cookie（下载直链不携带 Cookie）。</p>
       </div>
 
-      <div class="card cookie-card">
+      <div class="card cookie-card" data-drive="tianyi">
         <div class="card-head">
           <div>
             <h3 class="card-title">天翼云盘 Cookie（189）</h3>
             <p class="card-sub"><span class="dot" id="tyDot" style="margin-right:6px"></span><span id="tyState">未知</span></p>
           </div>
+          <span class="badge off drive-off-tag">已关闭</span>
         </div>
         <div class="field">
           <label for="tyText">Cookie 全文（含 COOKIE_LOGIN_USER）</label>
@@ -1023,6 +1213,93 @@ function toggleTheme() {
 }
 ['#btnTheme', '#btnThemeLogin'].forEach((sel) => { const el = $(sel); if (el) el.addEventListener('click', toggleTheme); });
 syncThemeIcons();
+
+/* ---------- 站点品牌图标与名称渲染 ---------- */
+const DEFAULT_DL_SVG = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>';
+const DEFAULT_SHIELD_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>';
+function isIconUrl(v) { return /^(https?:\/\/|\/)/i.test(String(v || '').trim()); }
+function renderBrandIcon(el, iconVal, fallbackSvg, accentBorder) {
+  if (!el) return;
+  const v = String(iconVal || '').trim();
+  const ab = accentBorder ? ' style="border-color:' + accentBorder + '"' : '';
+  el.classList.remove('has-img');
+  if (!v) {
+    el.innerHTML = fallbackSvg + '<span class="accent"' + ab + '></span>';
+    return;
+  }
+  if (isIconUrl(v)) {
+    el.classList.add('has-img');
+    const img = document.createElement('img');
+    img.className = 'brand-ico-img';
+    img.alt = '';
+    img.src = v;
+    img.onerror = () => {
+      el.classList.remove('has-img');
+      el.innerHTML = fallbackSvg + '<span class="accent"' + ab + '></span>';
+    };
+    el.innerHTML = '';
+    el.appendChild(img);
+    return;
+  }
+  el.innerHTML = '<span class="brand-ico-txt">' + esc(v) + '</span><span class="accent"' + ab + '></span>';
+}
+function applyAdminBranding(siteName, siteIcon) {
+  const nm = String(siteName || '').trim() || '直链提取';
+  const ico = String(siteIcon || '').trim();
+  document.title = '后台管理 · ' + nm;
+  const sub = $('#adminLoginSub');
+  if (sub) sub.textContent = nm + ' · 管理员登录';
+  renderBrandIcon($('#adminBrandIcon'), ico, DEFAULT_SHIELD_SVG);
+  renderBrandIcon($('#adminLoginIcon'), ico, DEFAULT_SHIELD_SVG, 'var(--card)');
+  let fav = document.getElementById('siteFavicon');
+  if (isIconUrl(ico)) {
+    if (!fav) { fav = document.createElement('link'); fav.id = 'siteFavicon'; fav.rel = 'icon'; document.head.appendChild(fav); }
+    fav.href = ico;
+  } else if (fav) {
+    fav.remove();
+  }
+}
+function updateBrandPreview() {
+  const nm = ($('#stSiteName') && $('#stSiteName').value.trim()) || '直链提取';
+  const ico = ($('#stSiteIcon') && $('#stSiteIcon').value.trim()) || '';
+  const prevNm = $('#brandPrevName');
+  if (prevNm) prevNm.textContent = nm;
+  renderBrandIcon($('#brandPrevIcon'), ico, DEFAULT_DL_SVG);
+  const pickBtn = $('#brandPickBtn');
+  const pickInner = $('#brandPickInner');
+  if (pickBtn && pickInner) {
+    const isUrl = isIconUrl(ico);
+    pickBtn.classList.toggle('has-img', isUrl);
+    pickBtn.classList.toggle('has-txt', !!ico && !isUrl);
+    if (!ico) {
+      pickInner.innerHTML = DEFAULT_DL_SVG;
+    } else if (isUrl) {
+      const img = document.createElement('img');
+      img.className = 'brand-ico-img';
+      img.alt = '';
+      img.src = ico;
+      img.onerror = () => { pickBtn.classList.remove('has-img'); pickInner.innerHTML = DEFAULT_DL_SVG; };
+      pickInner.innerHTML = '';
+      pickInner.appendChild(img);
+    } else {
+      pickInner.innerHTML = '<span class="brand-ico-txt">' + esc(ico) + '</span>';
+    }
+  }
+}
+function syncDrivePillStyles() {
+  const enabled = new Set();
+  document.querySelectorAll('#enabledDrivesBox input[name="enDrive"]').forEach((cb) => {
+    const host = cb.closest('.drive-sw');
+    if (host) host.classList.toggle('on', cb.checked);
+    if (cb.checked) enabled.add(cb.value);
+  });
+  document.querySelectorAll('.cookie-card[data-drive]').forEach((card) => {
+    card.classList.toggle('is-disabled', !enabled.has(card.dataset.drive));
+  });
+}
+if (window.__SITE_INFO__ && typeof window.__SITE_INFO__ === 'object') {
+  applyAdminBranding(window.__SITE_INFO__.site_name, window.__SITE_INFO__.site_icon);
+}
 
 /* ---------- fetch 封装 ---------- */
 async function api(path, opts = {}, noAuthRedirect = false) {
@@ -1431,6 +1708,14 @@ async function loadSettings() {
     const s = res.settings || {};
     settingsCache = s;
     $('#stSiteName').value = s.site_name || '';
+    $('#stSiteIcon').value = s.site_icon || '';
+    const enSet = new Set(Array.isArray(s.enabled_drives) ? s.enabled_drives : ['baidu', 'quark', 'uc', 'c139', 'tianyi']);
+    document.querySelectorAll('#enabledDrivesBox input[name="enDrive"]').forEach((cb) => {
+      cb.checked = enSet.has(cb.value);
+    });
+    syncDrivePillStyles();
+    updateBrandPreview();
+    applyAdminBranding(s.site_name, s.site_icon);
     $('#stSaveDir').value = s.save_dir || '';
     $('#stRetention').value = s.file_retention_hours != null ? s.file_retention_hours : '';
     $('#stMaxFiles').value = s.max_files_per_extract != null ? s.max_files_per_extract : '';
@@ -1473,9 +1758,58 @@ async function loadSettings() {
   } catch (err) { toast('设置加载失败：' + err.message, 'err'); }
 }
 
-$('#btnSaveSettings').addEventListener('click', async () => {
+$('#stSiteName').addEventListener('input', updateBrandPreview);
+$('#stSiteIcon').addEventListener('input', updateBrandPreview);
+$('#btnResetIcon').addEventListener('click', () => {
+  $('#stSiteIcon').value = '';
+  updateBrandPreview();
+  toast('已切回默认图标，点击「保存设置」生效', 'info');
+});
+$('#btnUploadIcon').addEventListener('click', () => $('#stIconFile').click());
+if ($('#brandPickBtn')) $('#brandPickBtn').addEventListener('click', () => $('#stIconFile').click());
+$('#stIconFile').addEventListener('change', async (e) => {
+  const file = e.target.files && e.target.files[0];
+  e.target.value = '';
+  if (!file) return;
+  if (file.size > 1024 * 1024) { toast('图标文件不能超过 1MB', 'err'); return; }
+  const btn = $('#btnUploadIcon');
+  btn.disabled = true; const old = btn.textContent; btn.textContent = '上传中…';
+  try {
+    const dataUrl = await new Promise((resolve, reject) => {
+      const fr = new FileReader();
+      fr.onload = () => resolve(fr.result);
+      fr.onerror = () => reject(new Error('读取图片失败'));
+      fr.readAsDataURL(file);
+    });
+    const res = await api('/api/admin/site-icon', { method: 'POST', body: JSON.stringify({ data_url: dataUrl }) });
+    $('#stSiteIcon').value = res.site_icon || '';
+    updateBrandPreview();
+    applyAdminBranding($('#stSiteName').value.trim(), res.site_icon);
+    toast('图标已上传并生效', 'ok');
+  } catch (err) {
+    toast(err.message, 'err');
+  } finally {
+    btn.disabled = false; btn.textContent = old;
+  }
+});
+document.querySelectorAll('#enabledDrivesBox input[name="enDrive"]').forEach((cb) => {
+  cb.addEventListener('change', () => {
+    const checked = document.querySelectorAll('#enabledDrivesBox input[name="enDrive"]:checked');
+    if (!checked.length) {
+      cb.checked = true;
+      toast('至少需要开启一个网盘', 'err');
+    }
+    syncDrivePillStyles();
+  });
+});
+
+async function saveAllSettings(okMsg = '设置已保存') {
+  const enabledDrives = Array.from(document.querySelectorAll('#enabledDrivesBox input[name="enDrive"]:checked')).map((cb) => cb.value);
+  if (!enabledDrives.length) { toast('至少需要开启一个网盘', 'err'); return; }
   const body = {
     site_name: $('#stSiteName').value.trim(),
+    site_icon: $('#stSiteIcon').value.trim(),
+    enabled_drives: enabledDrives,
     save_dir: $('#stSaveDir').value.trim(),
     file_retention_hours: Number($('#stRetention').value || 0),
     max_files_per_extract: Number($('#stMaxFiles').value || 50),
@@ -1489,9 +1823,15 @@ $('#btnSaveSettings').addEventListener('click', async () => {
     c139_transfer_free: !!$('#stC139TransferFree').checked,
     update_auto_check: !!$('#stAutoUpdate').checked,
   };
-  try { await api('/api/admin/settings', { method: 'POST', body: JSON.stringify(body) }); toast('设置已保存', 'ok'); loadSettings(); }
-  catch (err) { toast(err.message, 'err'); }
-});
+  try {
+    await api('/api/admin/settings', { method: 'POST', body: JSON.stringify(body) });
+    applyAdminBranding(body.site_name, body.site_icon);
+    toast(okMsg, 'ok');
+    loadSettings();
+  } catch (err) { toast(err.message, 'err'); }
+}
+$('#btnSaveBrand').addEventListener('click', () => saveAllSettings('品牌与网盘设置已保存'));
+$('#btnSaveSettings').addEventListener('click', () => saveAllSettings('设置已保存'));
 
 $('#btnSaveCookies').addEventListener('click', async () => {
   const ck = $('#ckText').value.trim();

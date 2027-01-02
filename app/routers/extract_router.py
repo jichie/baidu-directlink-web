@@ -13,6 +13,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from .. import auth, db
 from ..baidu_client import BaiduClient
 from ..c139_client import C139Client, C139Extractor
+from ..config import DRIVE_LABELS, get_enabled_drives
 from ..extractor import Extractor
 from ..quark_client import QuarkClient
 from ..quark_extractor import QuarkExtractor
@@ -55,6 +56,20 @@ def _get_quark_like_client(request: Request, drive: str) -> QuarkClient:
     return request.app.state.uc if drive == "uc" else request.app.state.quark
 
 
+def _ensure_drive_enabled(cfg: dict, drive: str) -> None:
+    enabled = get_enabled_drives(cfg)
+    if drive not in enabled:
+        label = DRIVE_LABELS.get(drive, drive)
+        raise HTTPException(403, f"站点未开启{label}直链提取")
+
+
+def _enabled_drives_hint(cfg: dict) -> str:
+    enabled = get_enabled_drives(cfg)
+    if not enabled:
+        return "当前未开启任何网盘"
+    return " / ".join(DRIVE_LABELS.get(d, d) for d in enabled)
+
+
 @router.post("/parse")
 async def parse_share(body: dict, request: Request):
     """第一步：解析分享链接，返回文件树（平铺 + 目录浏览）。支持百度 / 夸克 / UC。"""
@@ -73,10 +88,12 @@ async def parse_share(body: dict, request: Request):
     _cooldowns["parse:" + user["username"]] = now
 
     drive = _detect_drive(share_text)
+    cfg = request.app.state.cfg
     loop = asyncio.get_running_loop()
 
     if drive == "c139":
-        ce = C139Extractor(request.app.state.c139, request.app.state.cfg)
+        _ensure_drive_enabled(cfg, "c139")
+        ce = C139Extractor(request.app.state.c139, cfg)
         lr = await ce.list_share(share_text)
         if not lr.get("success"):
             raise HTTPException(400, lr.get("error", "解析失败"))
@@ -91,9 +108,10 @@ async def parse_share(body: dict, request: Request):
         }
 
     if drive == "tianyi":
+        _ensure_drive_enabled(cfg, "tianyi")
         if not request.app.state.tianyi.is_logged_in:
             raise HTTPException(400, "站点未配置天翼云盘 Cookie，请联系管理员")
-        te = TianyiExtractor(request.app.state.tianyi, request.app.state.cfg)
+        te = TianyiExtractor(request.app.state.tianyi, cfg)
         lr = await te.list_share(share_text)
         if not lr.get("success"):
             raise HTTPException(400, lr.get("error", "解析失败"))
@@ -109,17 +127,26 @@ async def parse_share(body: dict, request: Request):
 
     if drive in ("quark", "uc"):
         effective_text, kr = share_text, None
-        if drive == "quark" and QuarkClient.detect_drive_from_text(share_text) is None and QuarkClient.is_kouling(share_text):
+        is_pure_kouling = (
+            drive == "quark"
+            and QuarkClient.detect_drive_from_text(share_text) is None
+            and QuarkClient.is_kouling(share_text)
+        )
+        if is_pure_kouling:
+            enabled_now = get_enabled_drives(cfg)
+            if "quark" not in enabled_now and "uc" not in enabled_now:
+                raise HTTPException(403, "站点未开启夸克 / UC 网盘直链提取")
             effective_text, kr, k_drive = await _resolve_quark_share_text(
-                share_text, request.app.state.quark, request.app.state.cfg
+                share_text, request.app.state.quark, cfg
             )
             if k_drive in ("quark", "uc"):
                 drive = k_drive
+        _ensure_drive_enabled(cfg, drive)
         client_qk = _get_quark_like_client(request, drive)
         label = "UC" if drive == "uc" else "夸克"
         if not client_qk.cookie:
             raise HTTPException(400, f"站点未配置 {label} 网盘 Cookie，请联系管理员")
-        qe = QuarkExtractor(client_qk, request.app.state.cfg)
+        qe = QuarkExtractor(client_qk, cfg)
         lr = await qe.list_share(effective_text)
         if not lr.get("success"):
             raise HTTPException(400, lr.get("error", "解析失败"))
@@ -140,7 +167,8 @@ async def parse_share(body: dict, request: Request):
     client: BaiduClient = request.app.state.baidu
     parsed = client.parse_share_link(share_text)
     if not parsed["surl"]:
-        raise HTTPException(400, "未识别到分享链接（支持百度 / 夸克 / UC / 移动云盘 / 天翼云盘）")
+        raise HTTPException(400, f"未识别到分享链接（当前支持：{_enabled_drives_hint(cfg)}）")
+    _ensure_drive_enabled(cfg, "baidu")
 
     lr = await loop.run_in_executor(
         None, client.list_share_files, parsed["surl"], parsed["pwd"]
@@ -277,6 +305,7 @@ async def reuse_transfer(body: dict, request: Request):
         raise HTTPException(410, f"该记录已超过 {hours} 小时，请重新提取")
 
     drive = rec.get("drive") or "baidu"
+    _ensure_drive_enabled(request.app.state.cfg, drive)
     if drive == "c139":
         if not request.app.state.c139.is_logged_in:
             raise HTTPException(400, "站点未配置移动云盘 Cookie，请联系管理员")
@@ -385,34 +414,42 @@ async def run_extract(body: dict, request: Request):
         raise HTTPException(400, "参数缺失：share_text / selected")
 
     drive = _detect_drive(share_text)
-    max_files = int(request.app.state.cfg.get("max_files_per_extract", 50))
+    cfg = request.app.state.cfg
+    max_files = int(cfg.get("max_files_per_extract", 50))
     total = sum((it.get("file_count") or 1) if it.get("isdir") else 1 for it in selected)
     if total > max_files:
         raise HTTPException(400, f"单次最多提取 {max_files} 个文件（当前 {total}）")
 
     if drive == "c139":
+        _ensure_drive_enabled(cfg, "c139")
         if not request.app.state.c139.is_logged_in:
             raise HTTPException(400, "站点未配置移动云盘 Cookie，请联系管理员")
-        extractor = C139Extractor(request.app.state.c139, request.app.state.cfg)
+        extractor = C139Extractor(request.app.state.c139, cfg)
     elif drive == "tianyi":
+        _ensure_drive_enabled(cfg, "tianyi")
         if not request.app.state.tianyi.is_logged_in:
             raise HTTPException(400, "站点未配置天翼云盘 Cookie，请联系管理员")
-        extractor = TianyiExtractor(request.app.state.tianyi, request.app.state.cfg)
+        extractor = TianyiExtractor(request.app.state.tianyi, cfg)
     elif drive in ("quark", "uc"):
         if drive == "quark" and QuarkClient.detect_drive_from_text(share_text) is None and QuarkClient.is_kouling(share_text):
+            enabled_now = get_enabled_drives(cfg)
+            if "quark" not in enabled_now and "uc" not in enabled_now:
+                raise HTTPException(403, "站点未开启夸克 / UC 网盘直链提取")
             share_text, _, k_drive = await _resolve_quark_share_text(
-                share_text, request.app.state.quark, request.app.state.cfg
+                share_text, request.app.state.quark, cfg
             )
             if k_drive in ("quark", "uc"):
                 drive = k_drive
+        _ensure_drive_enabled(cfg, drive)
         client_qk = _get_quark_like_client(request, drive)
         label = "UC" if drive == "uc" else "夸克"
         if not client_qk.cookie:
             raise HTTPException(400, f"站点未配置 {label} 网盘 Cookie，请联系管理员")
-        extractor = QuarkExtractor(client_qk, request.app.state.cfg)
+        extractor = QuarkExtractor(client_qk, cfg)
     else:
+        _ensure_drive_enabled(cfg, "baidu")
         client: BaiduClient = request.app.state.baidu
-        extractor = Extractor(client, request.app.state.cfg)
+        extractor = Extractor(client, cfg)
 
     # 预占一次性名额（原子：DB 条件更新，防并发重放；进程内存集合仅作进程内加速缓存）
     if user.get("otp"):

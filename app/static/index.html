@@ -7,6 +7,7 @@
 <title>直链提取 · 百度 / 夸克 / UC / 移动 / 天翼</title>
 <script>
 (function(){try{var t=localStorage.getItem('webdl_theme');if(t==='dark')document.documentElement.setAttribute('data-theme','dark');}catch(e){}})();
+window.__SITE_INFO__ = __SITE_INFO_JSON__;
 </script>
 <style>
 :root{
@@ -209,6 +210,10 @@ code{
   position:absolute;right:-2px;bottom:-2px;width:8px;height:8px;border-radius:50%;
   background:var(--brand-bright);border:2px solid var(--bar);
 }
+.brand-ico.has-img{background:transparent;border:1px solid var(--border);overflow:hidden}
+.brand-ico.has-img .accent{display:none}
+.brand-ico-img{width:100%;height:100%;object-fit:cover;display:block;border-radius:inherit}
+.brand-ico-txt{font-size:15px;line-height:1}
 .brand-ver{
   font-family:var(--mono);font-size:10.5px;font-weight:500;line-height:1;
   padding:3px 6px;border-radius:999px;flex:none;white-space:nowrap;
@@ -978,13 +983,13 @@ code{
   <button class="btn-icon login-theme-btn" id="btnThemeLogin" type="button" title="切换浅色 / 深色"></button>
   <div class="login-card">
     <div class="login-brand">
-      <span class="brand-ico" style="width:30px;height:30px" aria-hidden="true">
+      <span class="brand-ico" id="loginBrandIcon" style="width:30px;height:30px" aria-hidden="true">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
         <span class="accent" style="border-color:var(--card)"></span>
       </span>
-      <h1 class="login-title">直链提取</h1>
+      <h1 class="login-title" id="loginBrandTitle">直链提取</h1>
     </div>
-    <p class="login-sub">百度 · 夸克 · UC · 移动 · 天翼</p>
+    <p class="login-sub" id="loginDriveSub">百度 · 夸克 · UC · 移动 · 天翼</p>
 
     <div class="seg-tabs" role="tablist">
       <button class="seg-tab login-tab on" data-tab="acct" type="button">账号登录</button>
@@ -1018,11 +1023,11 @@ code{
 <header class="topbar" id="topbar" style="display:none">
   <div class="topbar-in">
     <div class="brand">
-      <span class="brand-ico" aria-hidden="true">
+      <span class="brand-ico" id="brandIcon" aria-hidden="true">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
         <span class="accent"></span>
       </span>
-      <span>直链提取</span>
+      <span id="brandName">直链提取</span>
       <span class="brand-ver" title="当前版本">__APP_VERSION__</span>
     </div>
 
@@ -1068,7 +1073,7 @@ code{
     <section id="panel1" class="narrow">
       <div class="hero-head">
         <h2 class="hero-title">粘贴分享链接</h2>
-        <p class="hero-sub">支持百度、夸克（含口令）、UC、移动云盘与天翼云盘，整段文案原样粘贴即可自动识别提取码。</p>
+        <p class="hero-sub" id="heroSub">支持百度、夸克（含口令）、UC、移动云盘与天翼云盘，整段文案原样粘贴即可自动识别提取码。</p>
       </div>
 
       <div class="paste-card">
@@ -1310,7 +1315,7 @@ code{
             <span>油猴直接下载脚本</span>
             <span class="tag" id="dirCardTag" style="margin-left:auto">未安装</span>
           </div>
-          <p class="set-desc">安装配套油猴脚本后，结果页可直接在浏览器内多线程下载网盘文件（支持百度、夸克、UC、移动与天翼），不经过本站中转且不限 100MB。</p>
+          <p class="set-desc" id="directDesc">安装配套油猴脚本后，结果页可直接在浏览器内多线程下载网盘文件（支持百度、夸克、UC、移动与天翼），不经过本站中转且不限 100MB。</p>
           <div class="set-acts" style="margin-top:0">
             <a class="btn btn-primary btn-sm" id="btnInstallHelper" href="/webdl-direct-helper.user.js?v=1.3.2" target="_blank" rel="noopener">安装脚本</a>
             <button class="btn btn-sm" id="btnCopyHelper" type="button">复制脚本地址</button>
@@ -1459,6 +1464,98 @@ function toggleTheme() {
   if (el) el.addEventListener('click', toggleTheme);
 });
 syncThemeIcons();
+
+/* ============ 站点品牌自定义与已开启网盘 ============ */
+const ALL_DRIVES_ORDER = ['baidu', 'quark', 'uc', 'c139', 'tianyi'];
+const DRIVE_META = {
+  baidu:  { short: '百度', full: '百度网盘', sub: '百度', ph: '百度' },
+  quark:  { short: '夸克', full: '夸克网盘', sub: '夸克（含口令）', ph: '夸克' },
+  uc:     { short: 'UC',   full: 'UC 网盘',  sub: 'UC', ph: 'UC' },
+  c139:   { short: '移动', full: '移动云盘', sub: '移动云盘', ph: '移动(yun.139.com)' },
+  tianyi: { short: '天翼', full: '天翼云盘', sub: '天翼云盘', ph: '天翼(cloud.189.cn)' },
+};
+const DEFAULT_DL_SVG = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>';
+let enabledDrives = [...ALL_DRIVES_ORDER];
+function isDriveEnabled(d) { return enabledDrives.includes(d); }
+function isIconUrl(v) { return /^(https?:\/\/|\/)/i.test(String(v || '').trim()); }
+function renderBrandIcon(el, iconVal, accentBorder) {
+  if (!el) return;
+  const v = String(iconVal || '').trim();
+  const ab = accentBorder ? ' style="border-color:' + accentBorder + '"' : '';
+  el.classList.remove('has-img');
+  if (!v) {
+    el.innerHTML = DEFAULT_DL_SVG + '<span class="accent"' + ab + '></span>';
+    return;
+  }
+  if (isIconUrl(v)) {
+    el.classList.add('has-img');
+    const img = document.createElement('img');
+    img.className = 'brand-ico-img';
+    img.alt = '';
+    img.src = v;
+    img.onerror = () => {
+      el.classList.remove('has-img');
+      el.innerHTML = DEFAULT_DL_SVG + '<span class="accent"' + ab + '></span>';
+    };
+    el.innerHTML = '';
+    el.appendChild(img);
+    return;
+  }
+  const span = document.createElement('span');
+  span.className = 'brand-ico-txt';
+  span.textContent = v;
+  el.innerHTML = '';
+  el.appendChild(span);
+  const acc = document.createElement('span');
+  acc.className = 'accent';
+  if (accentBorder) acc.style.borderColor = accentBorder;
+  el.appendChild(acc);
+}
+function joinZhList(arr) {
+  if (!arr.length) return '';
+  if (arr.length === 1) return arr[0];
+  return arr.slice(0, -1).join('、') + '与' + arr[arr.length - 1];
+}
+function applySiteInfo(info) {
+  const s = (info && typeof info === 'object') ? info : {};
+  const siteName = String(s.site_name || '').trim() || '直链提取';
+  const siteIcon = String(s.site_icon || '').trim();
+  const rawDrives = Array.isArray(s.enabled_drives) ? s.enabled_drives : ALL_DRIVES_ORDER;
+  const cleaned = ALL_DRIVES_ORDER.filter((d) => rawDrives.includes(d));
+  enabledDrives = cleaned.length ? cleaned : [...ALL_DRIVES_ORDER];
+
+  const shorts = enabledDrives.map((d) => DRIVE_META[d].short);
+  const subs = enabledDrives.map((d) => DRIVE_META[d].sub);
+  const phs = enabledDrives.map((d) => DRIVE_META[d].ph);
+
+  document.title = siteName + ' · ' + shorts.join(' / ');
+  if ($('#brandName')) $('#brandName').textContent = siteName;
+  if ($('#loginBrandTitle')) $('#loginBrandTitle').textContent = siteName;
+  if ($('#loginDriveSub')) $('#loginDriveSub').textContent = shorts.join(' · ');
+  renderBrandIcon($('#brandIcon'), siteIcon);
+  renderBrandIcon($('#loginBrandIcon'), siteIcon, 'var(--card)');
+
+  let fav = document.getElementById('siteFavicon');
+  if (isIconUrl(siteIcon)) {
+    if (!fav) { fav = document.createElement('link'); fav.id = 'siteFavicon'; fav.rel = 'icon'; document.head.appendChild(fav); }
+    fav.href = siteIcon;
+  } else if (fav) {
+    fav.remove();
+  }
+
+  if ($('#heroSub')) {
+    $('#heroSub').textContent = '支持' + joinZhList(subs) + '，整段文案原样粘贴即可自动识别提取码。';
+  }
+  if ($('#shareInput')) {
+    const hasKouling = isDriveEnabled('quark') || isDriveEnabled('uc');
+    $('#shareInput').placeholder = '粘贴分享链接' + (hasKouling ? '、提取码或夸克口令…' : '或提取码…')
+      + '\n支持 ' + phs.join(' / ');
+  }
+  if ($('#directDesc')) {
+    $('#directDesc').textContent = '安装配套油猴脚本后，结果页可直接在浏览器内多线程下载网盘文件（支持' + joinZhList(shorts) + '），不经过本站中转且不限 100MB。';
+  }
+}
+applySiteInfo(window.__SITE_INFO__);
 
 /* ============ 顶栏视图切换（提取 / 记录 / 下载器） ============ */
 function switchView(v, cfgSub) {
@@ -2073,11 +2170,17 @@ function updateLiveDetect() {
   const pwdRe = /(?<![\/A-Za-z0-9])(?:提取码|访问码|密码|pwd)\s*[：:=]?\s*([a-zA-Z0-9]{4,8})/i;
   const pwdM = txt.match(pwdRe) || safeDecodePct(txt).match(pwdRe);
   if (drv || isKouling) {
-    el.innerHTML = driveBadgeHtml(drv || 'quark', true)
+    const eff = drv || 'quark';
+    const disabled = isKouling
+      ? (!isDriveEnabled('quark') && !isDriveEnabled('uc'))
+      : !isDriveEnabled(eff);
+    el.innerHTML = driveBadgeHtml(eff, true)
       + (isKouling ? '<span class="tag">口令</span>' : '')
+      + (disabled ? '<span class="tag tag-warn">站点未开启</span>' : '')
       + (pwdM ? '<span class="tag mono">提取码 ' + esc(pwdM[1]) + '</span>' : '');
   } else {
-    el.textContent = '未检测到百度 / 夸克 / UC / 移动 / 天翼链接';
+    const shorts = enabledDrives.map((d) => DRIVE_META[d].short).join(' / ');
+    el.textContent = '未检测到 ' + shorts + ' 链接';
   }
 }
 $('#shareInput').addEventListener('input', updateLiveDetect);
@@ -2108,6 +2211,18 @@ $('#btnParse').addEventListener('click', async () => {
   const text = $('#shareInput').value.trim();
   $('#parseErr').classList.remove('show');
   if (!text) { $('#parseErr').textContent = '请先粘贴分享链接'; $('#parseErr').classList.add('show'); return; }
+  const preDrv = detectDriveUrl(text);
+  const preKouling = !preDrv && isQuarkKouling(text);
+  if (preDrv && !isDriveEnabled(preDrv)) {
+    $('#parseErr').textContent = '站点未开启' + (DRIVE_META[preDrv] ? DRIVE_META[preDrv].full : preDrv) + '直链提取';
+    $('#parseErr').classList.add('show');
+    return;
+  }
+  if (preKouling && !isDriveEnabled('quark') && !isDriveEnabled('uc')) {
+    $('#parseErr').textContent = '站点未开启夸克 / UC 网盘直链提取';
+    $('#parseErr').classList.add('show');
+    return;
+  }
   $('#btnParse').disabled = true;
   $('#parseHint').textContent = '解析中…';
   try {
