@@ -7,12 +7,15 @@ import threading
 import time
 
 from fastapi import FastAPI
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 
 from . import auth, db
+from .version import APP_VERSION
 from .baidu_client import BaiduClient
+from .c139_client import C139Client
 from .quark_client import QuarkClient
+from .tianyi_client import TianyiClient
 from .bot_api import router as bot_router
 from .config import load_config
 from .routers.admin_router import router as admin_router
@@ -28,9 +31,10 @@ _cfg_lock = threading.Lock()
 
 
 def _persist_rotated_cookie(drive: str, old_cookie: str, new_cookie: str):
-    """__puus 自动续期后原子写回 data/config.json（仅当配置未被管理员手动覆盖）。"""
-    key = "uc_cookies" if drive == "uc" else "quark_cookies"
-    if not new_cookie or new_cookie == old_cookie:
+    """Cookie 自动续期/轮换后原子写回 data/config.json（仅当配置未被管理员手动覆盖）。"""
+    key_map = {"uc": "uc_cookies", "quark": "quark_cookies", "tianyi": "tianyi_cookies"}
+    key = key_map.get(drive)
+    if not key or not new_cookie or new_cookie == old_cookie:
         return
     with _cfg_lock:
         if CFG.get(key) != old_cookie:
@@ -44,7 +48,7 @@ def _persist_rotated_cookie(drive: str, old_cookie: str, new_cookie: str):
             with open(tmp, "w", encoding="utf-8") as f:
                 _json.dump(_save, f, ensure_ascii=False, indent=2)
             os.replace(tmp, CONFIG_PATH)
-            print(f"[keepalive] {drive} __puus 已自动续期并落盘", flush=True)
+            print(f"[keepalive] {drive} Cookie 已自动更新并落盘", flush=True)
         except Exception as e:
             print(f"[keepalive] {drive} Cookie 落盘失败: {e}", flush=True)
 
@@ -55,6 +59,8 @@ app.state.cfg = CFG
 app.state.baidu = BaiduClient(CFG)
 app.state.quark = QuarkClient(CFG.get("quark_cookies", ""), drive="quark", on_cookie_rotated=_persist_rotated_cookie)
 app.state.uc = QuarkClient(CFG.get("uc_cookies", ""), drive="uc", on_cookie_rotated=_persist_rotated_cookie)
+app.state.c139 = C139Client(CFG.get("c139_cookies", ""))
+app.state.tianyi = TianyiClient(CFG.get("tianyi_cookies", ""), on_cookie_rotated=_persist_rotated_cookie)
 app.state.otp_used = set()
 
 auth.set_secret(CFG["secret_key"])
@@ -104,6 +110,16 @@ def app_state_uc() -> QuarkClient:
     return app.state.uc
 
 
+def app_state_c139() -> C139Client:
+    """download_router 取共享 C139Client。"""
+    return app.state.c139
+
+
+def app_state_tianyi() -> TianyiClient:
+    """download_router 取共享 TianyiClient。"""
+    return app.state.tianyi
+
+
 _NO_CACHE = {"Cache-Control": "no-cache, no-store, must-revalidate", "Pragma": "no-cache"}
 
 
@@ -123,14 +139,22 @@ async def helper_script():
     )
 
 
+def _render_html(filename: str) -> HTMLResponse:
+    """注入当前版本号（单一来源 app/version.py），避免静态页面硬编码过期。"""
+    ver = APP_VERSION if APP_VERSION.startswith("v") else f"v{APP_VERSION}"
+    with open(os.path.join(STATIC_DIR, filename), "r", encoding="utf-8") as f:
+        html = f.read().replace("__APP_VERSION__", ver)
+    return HTMLResponse(html, headers=_NO_CACHE)
+
+
 @app.get("/")
 async def index():
-    return FileResponse(os.path.join(STATIC_DIR, "index.html"), headers=_NO_CACHE)
+    return _render_html("index.html")
 
 
 @app.get("/admin")
 async def admin_page():
-    return FileResponse(os.path.join(STATIC_DIR, "admin.html"), headers=_NO_CACHE)
+    return _render_html("admin.html")
 
 
 # ---------------- 后台清理与保活线程 ----------------
@@ -174,6 +198,20 @@ def _cleanup_loop():
                         )
                         if u_deleted:
                             print(f"[cleanup] UC 已删除 {u_deleted} 个过期文件")
+                    c139 = app.state.c139
+                    if c139.is_logged_in:
+                        c_deleted = asyncio.run(
+                            c139.cleanup_old_files(CFG.get("c139_save_dir", "/来自Bot"), retention)
+                        )
+                        if c_deleted:
+                            print(f"[cleanup] 移动云盘已删除 {c_deleted} 个过期文件")
+                    tianyi = app.state.tianyi
+                    if tianyi.is_logged_in:
+                        t_deleted = asyncio.run(
+                            tianyi.cleanup_old_files(CFG.get("tianyi_save_dir", "/来自Bot"), retention)
+                        )
+                        if t_deleted:
+                            print(f"[cleanup] 天翼云盘已删除 {t_deleted} 个过期文件")
                 db.clear_expired_otps()
                 db.clear_old_transfer_cache(db.cache_window_hours(CFG))
         except Exception as e:

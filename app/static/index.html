@@ -3,8 +3,8 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>直链提取 · 百度 / 夸克 / UC 网盘</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>直链提取 · 百度 / 夸克 / UC / 移动 / 天翼</title>
 <script>
 (function(){try{var t=localStorage.getItem('webdl_theme');if(t==='dark')document.documentElement.setAttribute('data-theme','dark');}catch(e){}})();
 </script>
@@ -49,6 +49,12 @@
   --r-ctrl:6px;
   --r-card:10px;
   --r-modal:10px;
+  --container-max:1080px;
+  --narrow-max:760px;
+  --medium-max:900px;
+  --pad-x:24px;
+  --topbar-h:56px;
+  --step2-side:280px;
   --sans:'Geist','Inter',-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC','Hiragino Sans GB','Microsoft YaHei UI','Microsoft YaHei',sans-serif;
   --mono:'Geist Mono','JetBrains Mono','SFMono-Regular',ui-monospace,Menlo,Consolas,monospace;
   --ease:cubic-bezier(.16,1,.3,1);
@@ -98,6 +104,8 @@ body{
   font-size:14px;
   line-height:1.6;
   min-height:100vh;
+  min-height:100dvh;
+  overflow-x:clip;
   -webkit-font-smoothing:antialiased;
   -moz-osx-font-smoothing:grayscale;
 }
@@ -184,13 +192,13 @@ code{
   background:var(--bar);border-bottom:1px solid var(--divider);
 }
 .topbar-in{
-  max-width:960px;margin:0 auto;height:56px;padding:0 24px;
-  display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px;
+  max-width:var(--container-max);margin:0 auto;height:var(--topbar-h);padding:0 var(--pad-x);
+  display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:12px;
 }
 .brand{
   display:inline-flex;align-items:center;gap:9px;min-width:0;
   font-size:15px;font-weight:600;letter-spacing:-.01em;color:var(--ink);
-  justify-self:start;
+  justify-self:start;white-space:nowrap;
 }
 .brand-ico{
   width:28px;height:28px;border-radius:7px;flex:none;
@@ -200,6 +208,12 @@ code{
 .brand-ico .accent{
   position:absolute;right:-2px;bottom:-2px;width:8px;height:8px;border-radius:50%;
   background:var(--brand-bright);border:2px solid var(--bar);
+}
+.brand-ver{
+  font-family:var(--mono);font-size:10.5px;font-weight:500;line-height:1;
+  padding:3px 6px;border-radius:999px;flex:none;white-space:nowrap;
+  background:var(--surface-soft);border:1px solid var(--border);color:var(--ink-3);
+  letter-spacing:0;
 }
 
 /* 顶部居中主导航：提取 / 记录 / 下载器 */
@@ -221,39 +235,57 @@ code{
 .top-nav .cnt{font-size:11.5px;color:var(--ink-3);font-variant-numeric:tabular-nums}
 
 .top-right{
-  display:inline-flex;align-items:center;gap:6px;justify-self:end;min-width:0;
+  display:inline-flex;align-items:center;gap:8px;justify-self:end;min-width:0;
 }
 .top-user{
-  font-size:12.5px;color:var(--ink-3);max-width:96px;
-  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 4px;
-}
-.top-link{
+  display:inline-flex;align-items:center;gap:6px;
+  height:30px;padding:0 10px;border-radius:999px;
+  background:var(--surface-soft);border:1px solid var(--border);
   font-size:12.5px;font-weight:500;color:var(--ink-2);
-  background:none;border:none;padding:5px 8px;border-radius:var(--r-ctrl);
-  text-decoration:none;white-space:nowrap;transition:all .14s ease;
+  max-width:136px;white-space:nowrap;flex:none;
 }
-.top-link:hover{background:var(--surface-soft);color:var(--ink);text-decoration:none}
+.top-user svg{flex:none;color:var(--ink-3)}
+.top-user-nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.top-btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:5px;
+  height:30px;padding:0 11px;border-radius:var(--r-ctrl);
+  border:1px solid var(--border-strong);background:var(--card);
+  color:var(--ink);font-size:12.5px;font-weight:500;
+  text-decoration:none;white-space:nowrap;flex:none;
+  transition:background .14s ease,border-color .14s ease,color .14s ease;
+}
+.top-btn svg{flex:none;color:var(--ink-2);transition:color .14s ease}
+.top-btn:hover{background:var(--card-hover);border-color:var(--ink-3);color:var(--ink);text-decoration:none}
+.top-btn:hover svg{color:var(--ink)}
+.top-btn.danger:hover{background:var(--err-soft);border-color:var(--err-border);color:var(--err)}
+.top-btn.danger:hover svg{color:var(--err)}
+.top-right .btn-icon{
+  width:30px;height:30px;border:1px solid var(--border-strong);background:var(--card);color:var(--ink-2);
+}
+.top-right .btn-icon:hover{background:var(--card-hover);border-color:var(--ink-3);color:var(--ink)}
 
-@media(max-width:760px){
+@media(max-width:860px){
   .topbar-in{
-    height:auto;padding:10px 16px;
+    height:auto;padding:10px max(16px,env(safe-area-inset-right,16px)) 10px max(16px,env(safe-area-inset-left,16px));
     grid-template-columns:1fr auto;grid-template-rows:auto auto;row-gap:10px;
   }
   .brand{grid-column:1;grid-row:1}
-  .top-right{grid-column:2;grid-row:1;gap:4px}
+  .top-right{grid-column:2;grid-row:1;gap:6px}
   .top-nav{grid-column:1/-1;grid-row:2;width:100%;display:grid;grid-template-columns:repeat(3,1fr)}
   .top-nav.no-hist{grid-template-columns:repeat(2,1fr)}
   .top-nav button{justify-content:center;padding:0 8px}
   .top-user{display:none}
+  .top-btn{height:28px;padding:0 9px;font-size:12px;gap:4px}
+  .top-right .btn-icon{width:28px;height:28px}
 }
 
 /* ---------- 登录页 ---------- */
 .login-stage{
-  min-height:100vh;width:100%;background:var(--bg);
+  min-height:100vh;min-height:100dvh;width:100%;background:var(--bg);
   display:flex;flex-direction:column;align-items:center;justify-content:center;
   padding:28px 16px;position:relative;
 }
-.login-theme-btn{position:fixed;top:16px;right:16px;border:1px solid var(--border);background:var(--card)}
+.login-theme-btn{position:fixed;top:max(16px,env(safe-area-inset-top,16px));right:max(16px,env(safe-area-inset-right,16px));border:1px solid var(--border);background:var(--card)}
 .login-card{
   width:100%;max-width:384px;background:var(--card);
   border:1px solid var(--border);border-radius:var(--r-modal);
@@ -290,15 +322,15 @@ code{
 .link-btn:hover{color:var(--ink)}
 
 /* ---------- 居中主内容区 ---------- */
-.main{max-width:960px;margin:0 auto;padding:34px 24px 80px}
+.main{max-width:var(--container-max);margin:0 auto;padding:34px var(--pad-x) 80px}
 @media(max-width:760px){.main{padding:20px 16px 72px}}
 
 .view{display:none;animation:fadeIn .18s var(--ease)}
 .view.active{display:block}
 @keyframes fadeIn{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
 
-.narrow{max-width:680px;margin:0 auto}
-.medium{max-width:780px;margin:0 auto}
+.narrow{max-width:var(--narrow-max);margin:0 auto}
+.medium{max-width:var(--medium-max);margin:0 auto}
 
 /* 极简居中步骤条 */
 .stepper{
@@ -385,7 +417,7 @@ code{
 .page-head h2{font-size:17px;font-weight:600;letter-spacing:-.01em}
 .page-head p{font-size:12.5px;color:var(--ink-3);margin-top:2px}
 
-.step2-grid{display:grid;grid-template-columns:minmax(0,1fr) 264px;gap:18px;align-items:start}
+.step2-grid{display:grid;grid-template-columns:minmax(0,1fr) var(--step2-side);gap:18px;align-items:start}
 .step2-grid > *{min-width:0}
 @media(max-width:860px){.step2-grid{grid-template-columns:minmax(0,1fr)}}
 
@@ -418,7 +450,7 @@ code{
 .search-in input:focus{background:var(--card);border-color:var(--border-strong)}
 @media(max-width:560px){.search-in{flex:1 1 100%;margin-left:0}}
 
-.filelist{max-height:440px;overflow-y:auto;padding:4px}
+.filelist{max-height:440px;max-height:clamp(220px,calc(100vh - 372px),680px);max-height:clamp(220px,calc(100dvh - 372px),680px);overflow-y:auto;padding:4px}
 .frow{
   display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:var(--r-ctrl);
   cursor:pointer;transition:background .12s ease;min-width:0;
@@ -452,7 +484,7 @@ code{
   padding-bottom:10px;margin-bottom:8px;border-bottom:1px solid var(--divider);
   font-size:13px;font-weight:600;
 }
-.sel-list{max-height:360px;overflow-y:auto;min-height:110px;margin-bottom:10px}
+.sel-list{max-height:360px;max-height:clamp(160px,calc(100vh - 452px),600px);max-height:clamp(160px,calc(100dvh - 452px),600px);overflow-y:auto;min-height:110px;margin-bottom:10px}
 .sel-item{display:flex;align-items:center;gap:7px;padding:6px;border-radius:4px;font-size:12.5px;min-width:0}
 .sel-item:hover{background:var(--card-hover)}
 .sel-item .n{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -473,11 +505,14 @@ code{
 .step2-count b{color:var(--ink);font-variant-numeric:tabular-nums}
 .step2-bar .right{margin-left:auto;display:flex;gap:8px;align-items:center}
 .drawer-open-btn{display:none}
+@media(min-width:861px){
+  .sel-panel{position:sticky;top:calc(var(--topbar-h) + 18px)}
+}
 @media(max-width:860px){
   .sel-panel{
     position:fixed;left:0;right:0;bottom:0;z-index:80;border-radius:12px 12px 0 0;
     transform:translateY(105%);transition:transform .24s var(--ease);
-    max-height:62vh;padding:16px 16px 24px;border-bottom:none;
+    max-height:62vh;max-height:62dvh;padding:16px 16px calc(24px + env(safe-area-inset-bottom,0px));border-bottom:none;
   }
   .sel-panel.open{transform:translateY(0)}
   .drawer-open-btn{display:inline-flex}
@@ -586,7 +621,7 @@ code{
   margin-top:16px;font-size:12px;color:var(--ink-3);
   display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;
 }
-@media(max-width:720px){
+@media(max-width:820px){
   .task-row{flex-wrap:wrap;gap:10px;padding:12px 13px}
   .task-name{white-space:normal;word-break:break-all}
   .task-acts{width:100%;justify-content:flex-start}
@@ -736,7 +771,7 @@ code{
 .modal{
   position:relative;background:var(--card);border:1px solid var(--border-strong);
   border-radius:var(--r-modal);padding:22px 24px 20px;width:100%;max-width:400px;
-  max-height:88vh;overflow-y:auto;
+  max-height:88vh;max-height:88dvh;overflow-y:auto;
 }
 .modal.wide{max-width:520px}
 .modal h3{font-size:15.5px;font-weight:600;margin-bottom:8px}
@@ -759,6 +794,181 @@ code{
   user-select:all;
 }
 .modal-note{font-size:12px;color:var(--ink-3);margin-top:11px;line-height:1.55}
+
+/* ---------- 多分辨率响应式适配（手机 / 平板 / 笔记本 / 1080p / 2K / 4K / 带鱼屏） ---------- */
+@media(min-width:1280px){
+  :root{
+    --container-max:min(92vw,1180px);
+    --narrow-max:min(100%,820px);
+    --medium-max:min(100%,980px);
+    --step2-side:296px;
+    --pad-x:28px;
+  }
+}
+
+@media(min-width:1600px){
+  :root{
+    --container-max:min(88vw,1360px);
+    --narrow-max:min(100%,920px);
+    --medium-max:min(100%,1140px);
+    --step2-side:324px;
+    --pad-x:32px;
+    --topbar-h:60px;
+  }
+  body{font-size:14.5px}
+  .top-user{max-width:150px}
+  .crumb button{max-width:260px}
+  .crumb .here{max-width:280px}
+  .paste-card textarea{min-height:170px}
+  .task-row{padding:15px 18px;gap:16px}
+  .hist-row{padding:15px 18px}
+}
+
+@media(min-width:1920px){
+  :root{
+    --container-max:min(82vw,1520px);
+    --narrow-max:min(100%,1020px);
+    --medium-max:min(100%,1260px);
+    --step2-side:350px;
+    --pad-x:36px;
+    --topbar-h:62px;
+  }
+  body{font-size:15px}
+  .brand{font-size:16px}
+  .brand-ico{width:30px;height:30px}
+  .top-nav button{height:34px;padding:0 18px;font-size:14px}
+  .top-btn,.top-user{height:34px;font-size:13.5px}
+  .top-btn{padding:0 13px;gap:6px}
+  .top-user{padding:0 12px;max-width:170px}
+  .top-right .btn-icon{width:34px;height:34px}
+  .btn{height:36px;padding:0 16px;font-size:13.5px}
+  .btn-sm{height:32px;padding:0 13px;font-size:13px}
+  .btn-xs{height:28px;padding:0 10px;font-size:12.5px}
+  .btn-lg{height:42px;padding:0 24px;font-size:14.5px}
+  .copy-grp button{height:28px;padding:0 10px;font-size:12px}
+  .stepper{font-size:13.5px;gap:14px;margin-bottom:30px}
+  .step-n{width:22px;height:22px;font-size:12px}
+  .step-line{width:40px}
+  .hero-title{font-size:22px}
+  .hero-sub{font-size:14px}
+  .page-head h2{font-size:19px}
+  .page-head p{font-size:13.5px}
+  .paste-card textarea{min-height:186px;padding:18px 20px;font-size:15px}
+  .task-row{padding:16px 20px;gap:16px}
+  .task-ico{width:40px;height:40px}
+  .task-name{font-size:14.5px}
+  .task-sub{font-size:12.5px}
+  .res-meta{font-size:14px}
+  .res-foot-note{font-size:12.5px}
+  .frow{padding:10px 12px}
+  .fname{font-size:14px}
+  .fsize{font-size:12.5px}
+  .hist-names{font-size:14.5px}
+  .hist-meta{font-size:12.5px}
+  .hist-url{font-size:12px}
+  .set-card{padding:24px 26px}
+  .set-title{font-size:15.5px}
+  .set-desc{font-size:13.5px}
+  .field label{font-size:13px}
+  .field input,.field textarea,.field select{padding:10px 13px;font-size:14px}
+  .login-card{max-width:420px;padding:36px 32px 28px}
+  .modal{max-width:440px}
+  .modal.wide{max-width:580px}
+  .running-box{max-width:540px;padding:52px 28px}
+}
+
+@media(min-width:2560px){
+  :root{
+    --container-max:min(76vw,1760px);
+    --narrow-max:min(100%,1120px);
+    --medium-max:min(100%,1440px);
+    --step2-side:380px;
+    --pad-x:40px;
+    --topbar-h:66px;
+  }
+  body{font-size:16px}
+  .brand{font-size:17px}
+  .top-nav button{height:36px;padding:0 20px;font-size:14.5px}
+  .top-btn,.top-user{height:36px;font-size:14px}
+  .top-btn{padding:0 14px}
+  .top-user{padding:0 13px;max-width:190px}
+  .top-right .btn-icon{width:36px;height:36px}
+  .btn{height:38px;padding:0 18px;font-size:14px}
+  .btn-sm{height:34px;padding:0 14px;font-size:13.5px}
+  .btn-xs{height:30px;padding:0 11px;font-size:13px}
+  .btn-lg{height:44px;padding:0 26px;font-size:15px}
+  .copy-grp button{height:30px;padding:0 11px;font-size:12.5px}
+  .task-row{padding:18px 22px;gap:18px}
+  .task-ico{width:44px;height:44px}
+  .task-name{font-size:15.5px}
+  .task-sub{font-size:13px}
+  .frow{padding:11px 12px;gap:12px}
+  .fname{font-size:14.5px}
+  .fsize{font-size:13px}
+  .hist-row{padding:16px 20px}
+  .hist-names{font-size:15px}
+  .hist-meta{font-size:13px}
+  .login-card{max-width:450px;padding:40px 36px 32px}
+  .modal{max-width:480px}
+  .modal.wide{max-width:640px}
+  .push-menu{min-width:248px}
+  .push-menu-item .pm-url{max-width:230px}
+}
+
+@media(max-width:1024px){
+  :root{--pad-x:20px}
+  .main{padding-top:26px;padding-bottom:72px}
+  .top-user{max-width:108px}
+}
+
+@media(max-width:760px){
+  .toast-host{bottom:calc(18px + env(safe-area-inset-bottom,0px))}
+}
+
+@media(max-width:560px){
+  .sub-seg{display:grid;grid-template-columns:1fr 1fr;width:100%}
+  .sub-seg button{justify-content:center}
+  .step2-bar .right{width:100%;margin-left:0;justify-content:space-between}
+  .paste-bar .btn-lg{flex:1 1 auto}
+  .dl-quick-link{margin-left:0}
+  .hdr-row{flex-wrap:wrap;gap:6px 10px}
+  .hdr-v{flex-basis:calc(100% - 64px)}
+}
+
+@media(max-width:480px){
+  :root{--pad-x:12px}
+  .topbar-in{padding:10px max(12px,env(safe-area-inset-right,12px)) 10px max(12px,env(safe-area-inset-left,12px))}
+  .main{padding:16px 12px 64px}
+  .brand-ver{display:none}
+  .top-btn{padding:0 8px;font-size:12px}
+  .top-btn svg{width:12px;height:12px}
+  .stepper{gap:6px;font-size:12px;margin-bottom:18px}
+  .step-n{width:18px;height:18px;font-size:10.5px}
+  .step-line{width:14px}
+  .hero-title{font-size:18px}
+  .paste-card textarea{min-height:126px;padding:12px 14px;font-size:13.5px}
+  .login-card{padding:24px 18px 20px}
+  .modal{padding:18px 16px 16px}
+  .push-menu{min-width:196px;max-width:calc(100vw - 32px)}
+}
+
+@media(max-height:760px) and (min-width:761px){
+  .main{padding-top:20px;padding-bottom:48px}
+  .stepper{margin-bottom:18px}
+  .paste-card textarea{min-height:120px}
+}
+
+@media(max-height:540px){
+  .login-stage{justify-content:flex-start;padding-top:18px}
+  .filelist{max-height:210px}
+}
+
+@media(pointer:coarse){
+  .btn-xs{min-height:30px}
+  .copy-grp button{min-height:30px}
+  .frow{padding:11px 10px}
+  .cb{width:18px;height:18px}
+}
 </style>
 </head>
 <body>
@@ -774,7 +984,7 @@ code{
       </span>
       <h1 class="login-title">直链提取</h1>
     </div>
-    <p class="login-sub">百度网盘 · 夸克网盘 · UC网盘</p>
+    <p class="login-sub">百度 · 夸克 · UC · 移动 · 天翼</p>
 
     <div class="seg-tabs" role="tablist">
       <button class="seg-tab login-tab on" data-tab="acct" type="button">账号登录</button>
@@ -813,6 +1023,7 @@ code{
         <span class="accent"></span>
       </span>
       <span>直链提取</span>
+      <span class="brand-ver" title="当前版本">__APP_VERSION__</span>
     </div>
 
     <nav class="top-nav" id="topNav" aria-label="主导航">
@@ -823,10 +1034,19 @@ code{
 
     <div class="top-right">
       <span class="tag tag-warn" id="otpBadge" style="display:none">一次性</span>
-      <span class="top-user" id="whoami"></span>
-      <a class="top-link" id="adminEntry" href="/admin" style="display:none">后台</a>
+      <span class="top-user" id="topUserPill" style="display:none">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M5 20a7 7 0 0 1 14 0"/></svg>
+        <span class="top-user-nm" id="whoami"></span>
+      </span>
+      <a class="top-btn" id="adminEntry" href="/admin" style="display:none">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+        <span>后台</span>
+      </a>
       <button class="btn-icon" id="btnTheme" type="button" title="切换浅色 / 深色"></button>
-      <button class="top-link" id="btnLogout" type="button">退出</button>
+      <button class="top-btn danger" id="btnLogout" type="button">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/></svg>
+        <span>退出</span>
+      </button>
     </div>
   </div>
 </header>
@@ -848,11 +1068,11 @@ code{
     <section id="panel1" class="narrow">
       <div class="hero-head">
         <h2 class="hero-title">粘贴分享链接</h2>
-        <p class="hero-sub">支持百度、夸克（含 APP 口令）与 UC 网盘，整段文案原样粘贴即可自动识别提取码。</p>
+        <p class="hero-sub">支持百度、夸克（含口令）、UC、移动云盘与天翼云盘，整段文案原样粘贴即可自动识别提取码。</p>
       </div>
 
       <div class="paste-card">
-        <textarea id="shareInput" placeholder="粘贴分享链接、提取码或夸克口令…&#10;例如：pan.baidu.com/s/1xxx、pan.quark.cn/s/xxx 或 drive.uc.cn/s/xxx"></textarea>
+        <textarea id="shareInput" placeholder="粘贴分享链接、提取码或夸克口令…&#10;支持百度 / 夸克 / UC / 移动(yun.139.com) / 天翼(cloud.189.cn)"></textarea>
         <div class="paste-foot">
           <div class="live-detect" id="liveDetect">等待粘贴链接</div>
           <div class="paste-foot-acts">
@@ -944,7 +1164,7 @@ code{
         </div>
         <div class="notice warn" id="helperUpdateBanner" style="display:none;align-items:center;justify-content:space-between;flex-wrap:wrap">
           <span id="helperUpdateText">检测到油猴直接下载脚本为旧版，建议更新后再试。</span>
-          <a class="btn btn-xs btn-primary" id="btnHelperBannerUpdate" href="/webdl-direct-helper.user.js?v=1.3.1" target="_blank" rel="noopener">立即更新</a>
+          <a class="btn btn-xs btn-primary" id="btnHelperBannerUpdate" href="/webdl-direct-helper.user.js?v=1.3.2" target="_blank" rel="noopener">立即更新</a>
         </div>
 
         <div class="res-toolbar">
@@ -1090,9 +1310,9 @@ code{
             <span>油猴直接下载脚本</span>
             <span class="tag" id="dirCardTag" style="margin-left:auto">未安装</span>
           </div>
-          <p class="set-desc">安装配套油猴脚本后，结果页可直接在浏览器内多线程下载网盘文件（支持百度、夸克与 UC），不经过本站中转且不限 100MB。</p>
+          <p class="set-desc">安装配套油猴脚本后，结果页可直接在浏览器内多线程下载网盘文件（支持百度、夸克、UC、移动与天翼），不经过本站中转且不限 100MB。</p>
           <div class="set-acts" style="margin-top:0">
-            <a class="btn btn-primary btn-sm" id="btnInstallHelper" href="/webdl-direct-helper.user.js?v=1.3.1" target="_blank" rel="noopener">安装脚本</a>
+            <a class="btn btn-primary btn-sm" id="btnInstallHelper" href="/webdl-direct-helper.user.js?v=1.3.2" target="_blank" rel="noopener">安装脚本</a>
             <button class="btn btn-sm" id="btnCopyHelper" type="button">复制脚本地址</button>
             <button class="btn btn-ghost btn-sm" id="btnReprobeHelper" type="button">重新检测</button>
           </div>
@@ -1439,6 +1659,13 @@ const ICON_UC = '<svg class="drive-ico" width="13" height="13" viewBox="0 0 16 1
   + '<rect x="1.5" y="1.5" width="13" height="13" rx="3.5" fill="#FF7A00" fill-opacity=".14" stroke="#FF7A00" stroke-width="1.35"/>'
   + '<text x="8" y="11" text-anchor="middle" font-size="7.2" font-weight="700" fill="#E86500" font-family="system-ui,sans-serif">UC</text>'
   + '</svg>';
+const ICON_C139 = '<svg class="drive-ico" width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true">'
+  + '<circle cx="8" cy="8" r="6.2" fill="#00A651" fill-opacity=".14" stroke="#00A651" stroke-width="1.35"/>'
+  + '<text x="8" y="10.7" text-anchor="middle" font-size="6.1" font-weight="700" fill="#008A42" font-family="system-ui,sans-serif">139</text>'
+  + '</svg>';
+const ICON_TIANYI = '<svg class="drive-ico" width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true">'
+  + '<path d="M4.2 12.2h7.8a2.7 2.7 0 0 0 .35-5.38A3.8 3.8 0 0 0 5.1 5.6 2.75 2.75 0 0 0 4.2 12.2Z" fill="#0072E3" fill-opacity=".16" stroke="#0072E3" stroke-width="1.35" stroke-linejoin="round"/>'
+  + '</svg>';
 
 function driveBadgeHtml(drive, fullName = false, extraStyle = '') {
   const dk = String(drive || 'baidu').toLowerCase();
@@ -1446,6 +1673,8 @@ function driveBadgeHtml(drive, fullName = false, extraStyle = '') {
   let label = fullName ? '百度网盘' : '百度';
   if (dk === 'quark') { ico = ICON_QUARK; label = fullName ? '夸克网盘' : '夸克'; }
   else if (dk === 'uc') { ico = ICON_UC; label = fullName ? 'UC网盘' : 'UC'; }
+  else if (dk === 'c139') { ico = ICON_C139; label = fullName ? '移动云盘' : '移动'; }
+  else if (dk === 'tianyi') { ico = ICON_TIANYI; label = fullName ? '天翼云盘' : '天翼'; }
   return '<span class="tag tag-drive"' + (extraStyle ? ' style="' + extraStyle + '"' : '') + '>' + ico + '<span>' + label + '</span></span>';
 }
 
@@ -1500,20 +1729,24 @@ async function copyText(text, okMsg = '已复制', silent = false) {
 let linkTipItems = [];
 function openLinkTipModal(d, copied) {
   const dk = String((d && d.drive) || 'baidu').toLowerCase();
-  const isQkLike = dk === 'quark' || dk === 'uc';
   const ua = (d && d.ua) || 'pan.baidu.com';
   const hasCookie = !!(d && d.cookie);
+  const hasRef = !!(d && d.referer);
+  const nmMap = { baidu: '百度', quark: '夸克', uc: 'UC', c139: '移动云盘', tianyi: '天翼云盘' };
+  const nm = nmMap[dk] || '网盘';
   $('#linkTipDot').className = 'dot ' + (copied ? 'ok' : 'warn');
   $('#linkTipTitle').textContent = copied ? '直链已复制' : '请手动复制直链';
-  if (isQkLike || hasCookie) {
-    const nm = dk === 'uc' ? 'UC' : '夸克';
+  if (hasCookie) {
     $('#linkTipDesc').textContent = '手动下载' + nm + '直链时，需手动输入以下 User-Agent 与 Cookie 才能下载：';
+  } else if (hasRef) {
+    $('#linkTipDesc').textContent = '手动下载' + nm + '直链无需 Cookie，建议带上以下请求头：';
   } else {
     $('#linkTipDesc').textContent = '手动下载直链时，需手动输入 User-Agent：' + ua + ' 才能下载：';
   }
   linkTipItems = [];
   if (!copied && d && d.dlink) linkTipItems.push({ k: '直链地址', v: d.dlink, msg: '直链已复制' });
   linkTipItems.push({ k: 'User-Agent', v: ua, msg: 'User-Agent 已复制' });
+  if (hasRef) linkTipItems.push({ k: 'Referer', v: d.referer, msg: 'Referer 已复制' });
   if (hasCookie) linkTipItems.push({ k: 'Cookie', v: d.cookie, msg: 'Cookie 已复制' });
   $('#linkTipHeaders').innerHTML = linkTipItems.map((it, idx) =>
     '<div class="hdr-row">'
@@ -1625,7 +1858,8 @@ function showMain() {
   $('#topbar').style.display = 'block';
   $('#mainView').style.display = 'block';
   $('#whoami').textContent = session.username || '';
-  $('#adminEntry').style.display = session.is_admin ? 'inline-block' : 'none';
+  if ($('#topUserPill')) $('#topUserPill').style.display = session.username ? '' : 'none';
+  $('#adminEntry').style.display = session.is_admin ? 'inline-flex' : 'none';
   const isOtp = !!session.otp;
   $('#otpBadge').style.display = isOtp ? 'inline-flex' : 'none';
   $('#navHistory').style.display = isOtp ? 'none' : 'inline-flex';
@@ -1656,6 +1890,28 @@ function consumePendingShare() {
   return true;
 }
 
+async function checkAdminUpdateHint() {
+  if (!session || !session.is_admin) return;
+  try {
+    const res = await api('/api/admin/update/check?force=0', {}, true);
+    const entry = $('#adminEntry');
+    if (res && res.has_update && res.latest_version) {
+      if (entry && !entry.querySelector('.upd-dot')) {
+        const d = document.createElement('span');
+        d.className = 'upd-dot';
+        d.title = '发现新版本 ' + res.latest_version;
+        d.style.cssText = 'display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--warn,#B45309);margin-left:5px;vertical-align:middle';
+        entry.appendChild(d);
+      }
+      const key = 'webdl_idx_upd_toast';
+      if (sessionStorage.getItem(key) !== res.latest_version) {
+        sessionStorage.setItem(key, res.latest_version);
+        toast('发现新版本 ' + res.latest_version + '，前往后台可在线更新', 'info');
+      }
+    }
+  } catch (e) {}
+}
+
 async function initSession() {
   try {
     const me = await api('/api/auth/me', {}, true);
@@ -1663,6 +1919,7 @@ async function initSession() {
     showMain();
     if (!consumePendingShare()) restoreState();
     if (!session.otp) loadHistory();
+    checkAdminUpdateHint();
   } catch (e) {
     if (e && (e.status === 401 || e.status === 403)) clearSavedState();
     showLogin();
@@ -1690,6 +1947,7 @@ $('#acctForm').addEventListener('submit', async (e) => {
     showMain();
     if (!consumePendingShare()) toast('欢迎回来，' + session.username, 'ok');
     loadHistory();
+    checkAdminUpdateHint();
   } catch (err) { $('#acctErr').textContent = err.message; }
   finally { $('#acctBtn').disabled = false; }
 });
@@ -1779,11 +2037,13 @@ function detectDriveUrl(txt) {
   const t = String(txt || '').trim();
   if (!t) return '';
   const m = t.match(/https?:\/\/[^\s"'<>，。；、）】]+/i)
-    || t.match(/(?:[\w-]+\.)*(?:baidu\.com|quark\.cn|uc\.cn)\/[^\s"'<>，。；、）】]+/i);
+    || t.match(/(?:[\w-]+\.)*(?:baidu\.com|quark\.cn|uc\.cn|yun\.139\.com|caiyun\.139\.com|189\.cn)\/[^\s"'<>，。；、）】]+/i);
   if (!m) return '';
   const raw = /^https?:\/\//i.test(m[0]) ? m[0] : ('https://' + m[0]);
   try {
     const h = new URL(raw).hostname.toLowerCase();
+    if (/(?:^|\.)(?:yun|caiyun)\.139\.com$/.test(h)) return 'c139';
+    if (/(?:^|\.)189\.cn$/.test(h)) return 'tianyi';
     if (/(?:^|\.)uc\.cn$/.test(h)) return 'uc';
     if (/(?:^|\.)quark\.cn$/.test(h)) return 'quark';
     if (/(?:^|\.)baidu\.com$/.test(h)) return 'baidu';
@@ -1798,6 +2058,11 @@ function isQuarkKouling(txt) {
   return /夸克/.test(t) && /(分享|获取|口令|打开)/.test(t);
 }
 
+function safeDecodePct(txt) {
+  if (!txt || txt.indexOf('%') < 0) return txt;
+  try { return decodeURIComponent(txt); } catch (e) { return txt; }
+}
+
 function updateLiveDetect() {
   const txt = ($('#shareInput').value || '').trim();
   $('#btnClearInput').style.display = txt ? 'inline-flex' : 'none';
@@ -1805,13 +2070,14 @@ function updateLiveDetect() {
   if (!txt) { el.textContent = '等待粘贴链接'; return; }
   const drv = detectDriveUrl(txt);
   const isKouling = !drv && isQuarkKouling(txt);
-  const pwdM = txt.match(/(?<![\/A-Za-z0-9])(?:提取码|密码|pwd)\s*[：:=]?\s*([a-zA-Z0-9]{4})/i);
+  const pwdRe = /(?<![\/A-Za-z0-9])(?:提取码|访问码|密码|pwd)\s*[：:=]?\s*([a-zA-Z0-9]{4,8})/i;
+  const pwdM = txt.match(pwdRe) || safeDecodePct(txt).match(pwdRe);
   if (drv || isKouling) {
     el.innerHTML = driveBadgeHtml(drv || 'quark', true)
       + (isKouling ? '<span class="tag">口令</span>' : '')
       + (pwdM ? '<span class="tag mono">提取码 ' + esc(pwdM[1]) + '</span>' : '');
   } else {
-    el.textContent = '未检测到百度 / 夸克 / UC 链接或口令';
+    el.textContent = '未检测到百度 / 夸克 / UC / 移动 / 天翼链接';
   }
 }
 $('#shareInput').addEventListener('input', updateLiveDetect);
@@ -2052,6 +2318,7 @@ $('#btnRun').addEventListener('click', async () => {
 
 const PHASES_BAIDU = ['正在转存到网盘…', '正在扫描转存结果…', '正在提取直链…', '正在整理结果…', '即将完成…'];
 const PHASES_QK = ['正在尝试免转存直链…', '正在向网盘请求直链…', '如需转存将自动回退…', '即将完成…'];
+const PHASES_TIANYI = ['正在创建临时目录…', '正在转存到天翼云盘…', '正在获取签名直链…', '即将完成…'];
 let phaseTimer = null;
 
 async function runExtract() {
@@ -2059,7 +2326,9 @@ async function runExtract() {
   $('#resultBox').style.display = 'none';
   $('#runErr').classList.remove('show');
   $('#btnBackTo2').style.display = 'none';
-  const phases = (parseRes && (parseRes.drive === 'quark' || parseRes.drive === 'uc')) ? PHASES_QK : PHASES_BAIDU;
+  const drv = parseRes ? parseRes.drive : 'baidu';
+  const phases = (drv === 'quark' || drv === 'uc' || drv === 'c139') ? PHASES_QK
+    : (drv === 'tianyi' ? PHASES_TIANYI : PHASES_BAIDU);
   let pi = 0;
   $('#runPhase').textContent = phases[0];
   phaseTimer = setInterval(() => {
@@ -2194,12 +2463,17 @@ async function apiDownload(d, base, btn) {
     const r = await fetch('/api/download/ticket', {
       method: 'POST', credentials: 'include', signal: ctrl.signal,
       headers: { 'Content-Type': 'application/json' },
-      body: (d.drive === 'quark' || d.drive === 'uc')
+      body: (d.drive === 'c139' || d.drive === 'tianyi')
         ? JSON.stringify(Object.assign(
             { drive: d.drive, name: base, fs_id: d.fs_id, size: sz },
-            d.transfer_free ? { transfer_free: true, pwd_id: d.pwd_id || '', stoken: d.stoken || '', fid_token: d.fid_token || '' } : {}
+            (d.drive === 'c139' && d.transfer_free && d.share_id) ? { transfer_free: true, share_id: d.share_id } : {}
           ))
-        : JSON.stringify({ name: base, path: d.path || d.fullPath || '', fs_id: d.fs_id, size: sz }),
+        : (d.drive === 'quark' || d.drive === 'uc')
+          ? JSON.stringify(Object.assign(
+              { drive: d.drive, name: base, fs_id: d.fs_id, size: sz },
+              d.transfer_free ? { transfer_free: true, pwd_id: d.pwd_id || '', stoken: d.stoken || '', fid_token: d.fid_token || '' } : {}
+            ))
+          : JSON.stringify({ name: base, path: d.path || d.fullPath || '', fs_id: d.fs_id, size: sz }),
     });
     if (!r.ok) {
       if (r.status === 401 || r.status === 403) { authFallback(r.status); throw new Error(AUTH_KICK); }
@@ -2336,7 +2610,7 @@ function saveBlob(blob, name) {
 
 /* ============ 油猴直连下载 ============ */
 const HELPER_URL = '/webdl-direct-helper.user.js';
-const HELPER_LATEST = '1.3.1';
+const HELPER_LATEST = '1.3.2';
 const directDL = { ready: false, version: '', threads: 0, proto: 0 };
 const directTasks = new Map();
 let directProbeTimer = null;
@@ -2450,7 +2724,9 @@ function directDownload(d, base, btn) {
   }
   const headers = (d.drive === 'quark' || d.drive === 'uc')
     ? Object.assign({ 'User-Agent': d.ua || '', 'Cookie': d.cookie || '' }, d.referer ? { 'Referer': d.referer } : {})
-    : { 'User-Agent': 'pan.baidu.com' };
+    : (d.drive === 'c139' || d.drive === 'tianyi')
+      ? Object.assign({ 'User-Agent': d.ua || '' }, d.referer ? { 'Referer': d.referer } : {})
+      : { 'User-Agent': 'pan.baidu.com' };
   const task = { btn: btn || null, old: btn ? btn.textContent : '', ts: Date.now(), accepted: false, meter: makeSpeedMeter() };
   directTasks.set(base, task);
   if (btn) { btn.textContent = '取消'; btn.dataset.direct = '1'; }
@@ -3094,8 +3370,10 @@ function renderDlList() {
       else apiDownload(d, base, e.currentTarget);
     });
     row.querySelector('.act-curl').addEventListener('click', () => {
-      const cua = d.ua || 'pan.baidu.com', cck = d.cookie ? (' -H "Cookie: ' + d.cookie + '"') : '';
-      copyText('curl -L -o "' + base.replace(/"/g, '\\"') + '" -H "User-Agent:' + cua + '"' + cck + ' "' + d.dlink + '"', 'cURL 已复制');
+      const cua = d.ua || 'pan.baidu.com';
+      const cck = d.cookie ? (' -H "Cookie: ' + d.cookie + '"') : '';
+      const cref = d.referer ? (' -H "Referer: ' + d.referer + '"') : '';
+      copyText('curl -L -o "' + base.replace(/"/g, '\\"') + '" -H "User-Agent:' + cua + '"' + cref + cck + ' "' + d.dlink + '"', 'cURL 已复制');
     });
     row.querySelector('.act-link').addEventListener('click', async () => {
       const ok = await copyText(d.dlink, '直链已复制', true);
@@ -3246,11 +3524,13 @@ $('#btnCurlAll').addEventListener('click', () => {
   const isWin = /Windows/i.test(navigator.userAgent);
   const lines = resultLinks.map((d, i) => {
     const safeName = String(d.name || ('file_' + i)).split('/').pop().replace(/["\\$`!]/g, '_');
-    const cua = d.ua || 'pan.baidu.com', cck = d.cookie ? (' -H "Cookie: ' + d.cookie + '"') : '';
-    const cmd = 'curl -L -o "' + safeName + '" -H "User-Agent:' + cua + '"' + cck + ' "' + d.dlink + '"';
+    const cua = d.ua || 'pan.baidu.com';
+    const cck = d.cookie ? (' -H "Cookie: ' + d.cookie + '"') : '';
+    const cref = d.referer ? (' -H "Referer: ' + d.referer + '"') : '';
+    const cmd = 'curl -L -o "' + safeName + '" -H "User-Agent:' + cua + '"' + cref + cck + ' "' + d.dlink + '"';
     const flags = 'curl -L --retry 3 --retry-delay 2 --continue-at -';
     return isWin
-      ? 'start "" /B ' + flags + ' -o "' + safeName + '" -H "User-Agent:' + cua + '"' + cck + ' "' + d.dlink + '"'
+      ? 'start "" /B ' + flags + ' -o "' + safeName + '" -H "User-Agent:' + cua + '"' + cref + cck + ' "' + d.dlink + '"'
       : cmd + ' &';
   });
   copyText(isWin ? lines.join('\n') : lines.join('\n') + '\nwait  # 等待全部下载完成', '已复制 ' + resultLinks.length + ' 条 cURL');

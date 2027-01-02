@@ -2,6 +2,29 @@
 
 本项目版本号从 `v1.4.0` 起统一维护，记录已发布至 `main` 分支的主要变更。
 
+## [v1.5.0] - 2027-01-02
+
+### 新增
+- **中国移动云盘（139 / `yun.139.com`）支持**：
+  - 零依赖纯 Python AES-128-CBC-PKCS7 实现（有 `cryptography` 时自动优先调用）及 `mcloud-sign` 签名。
+  - 默认优先免转存直链（`dlFromOutLinkV3`），失败自动回退批量转存再取链；OBS 预签名直链下载端不携带 Cookie / Authorization。
+  - 支持后台独立配置 `c139_cookies`、`c139_save_dir`、`c139_transfer_free`、在线校验登录态与定时清理过期文件。
+- **中国电信天翼云盘（`cloud.189.cn`）支持**：
+  - 支持分享解析、临时子目录 `SHARE_SAVE` 转存取链、签名直链 HTTPS 升级（下载端不携带 Cookie）、`Set-Cookie` 关键会话键自动轮换落盘及过期文件定时清理。
+  - 后台支持独立配置 `tianyi_cookies`、`tianyi_save_dir` 与在线校验登录态。
+- **GitHub 自动检测与安全在线更新**：
+  - 新增 `app/version.py`（单一版本来源）与 `app/updater.py`（零第三方依赖），优先检测 GitHub Releases 并自动回退 Tags（10 分钟内存缓存）。
+  - 管理员登录前/后台自动检测更新；前台「后台」链接旁显示提醒点，后台全页签支持横幅提示，设置页顶部提供「版本与在线更新」卡片与一键更新进度轮询。
+  - 更新采用白名单覆盖（永不触碰 `data/`），自动保留油猴脚本自定义 `@match` / `@updateURL` / `@downloadURL`，支持 tar 包安全校验、`py_compile` 预检、依赖变动自动安装、备份与优雅重启。
+- **顶栏版本号徽章**：`/` 与 `/admin` 标题右侧动态注入当前版本（如 `v1.5.0`），避免硬编码过期。
+
+### 修复与改进
+- **天翼免密分享解析修复**：`getShareInfoByCodeV2` 对部分公开分享（如 `shareMode=3`）仍会返回 `needAccessCode=1`；改为仅在传入提取码或缺少 `shareId` 时调用 `checkAccessCode`，且不再把 `success=false` 时的 `"成功"` 当成错误消息显示。
+- **天翼非会员 >4 GB 文件下载修复**：`open/file/getFileDownloadUrl` 返回 `FileTooLarge` 时，自动回退 `/v2/getFileDownloadUrl.action` 获取可用签名直链（同时补齐 HTTP ≥ 400 且无 `res_code` 时的错误处理）。
+- **地址栏 URL 编码提取码兼容**：天翼 / 移动云盘及前端实时识别均支持对 Chrome 地址栏复制的 `%`-编码中文（如 `%EF%BC%88%E8%AE%BF%E9%97%AE%E7%A0%81%EF%BC%9Axxxx%EF%BC%89`）自动解码后再匹配提取码。
+- **油猴脚本升至 `v1.3.2`**：补充 `@connect 139.com / 189.cn / ctyun.cn / myhuaweicloud.com`，同步更新页面参数 `?v=1.3.2`。
+- **前后台 UI 布局优化**：统一响应式容器与顶栏 CSS 变量、优化移动端安全区与紧凑导航栏、步骤二已选清单支持粘性定位（`position: sticky`），改进卡片间距与版本徽章排版。
+
 ## [v1.4.0] - 2027-01-01
 
 ### 新增

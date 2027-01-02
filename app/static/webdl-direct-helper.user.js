@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         直链提取站 · 直连下载助手
 // @namespace    webdl-direct-helper
-// @version      1.3.1
-// @description  为「直链提取站」提供油猴特权下载：绕过浏览器 CORS/UA/Cookie 限制，多线程直接下载百度/夸克/UC网盘文件。仅响应本站页面的下载指令，不主动发起任何请求。
+// @version      1.3.2
+// @description  为「直链提取站」提供油猴特权下载：绕过浏览器 CORS/UA/Cookie 限制，多线程直接下载百度/夸克/UC/移动/天翼网盘文件。仅响应本站页面的下载指令，不主动发起任何请求。
 // @author       webdl
 // @match        http://127.0.0.1:9600/*
 // @match        http://localhost:9600/*
@@ -19,6 +19,10 @@
 // @connect      drive.quark.cn
 // @connect      pds.quark.cn
 // @connect      uc.cn
+// @connect      139.com
+// @connect      189.cn
+// @connect      ctyun.cn
+// @connect      myhuaweicloud.com
 // @connect      aliyuncs.com
 // @connect      alicdn.com
 // @connect      myqcloud.com
@@ -75,7 +79,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '1.3.1';
+  const VERSION = '1.3.2';
   const PROTO = 2;
   const gm = (typeof GM_xmlhttpRequest === 'function')
     ? GM_xmlhttpRequest

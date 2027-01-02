@@ -12,9 +12,11 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 
 from .. import auth, db
 from ..baidu_client import BaiduClient
+from ..c139_client import C139Client, C139Extractor
 from ..extractor import Extractor
 from ..quark_client import QuarkClient
 from ..quark_extractor import QuarkExtractor
+from ..tianyi_client import TianyiClient, TianyiExtractor
 
 router = APIRouter(prefix="/api/extract", tags=["extract"])
 
@@ -23,7 +25,11 @@ _cooldowns: dict = {}
 
 
 def _detect_drive(share_text: str) -> str:
-    """按链接主机名或口令特征识别网盘类型：uc / quark / baidu。"""
+    """按链接主机名或口令特征识别网盘类型：c139 / tianyi / uc / quark / baidu。"""
+    if C139Client.detect_from_text(share_text):
+        return "c139"
+    if TianyiClient.detect_from_text(share_text):
+        return "tianyi"
     detected = QuarkClient.detect_drive_from_text(share_text)
     if detected in ("uc", "quark"):
         return detected
@@ -69,6 +75,38 @@ async def parse_share(body: dict, request: Request):
     drive = _detect_drive(share_text)
     loop = asyncio.get_running_loop()
 
+    if drive == "c139":
+        ce = C139Extractor(request.app.state.c139, request.app.state.cfg)
+        lr = await ce.list_share(share_text)
+        if not lr.get("success"):
+            raise HTTPException(400, lr.get("error", "解析失败"))
+        files, tree = lr["files"], lr.get("tree") or lr["files"]
+        return {
+            "success": True, "drive": "c139",
+            "total_files": len(files),
+            "tree": _slim_quark(tree, with_children=True),
+            "tree_full": _slim_quark(tree),
+            "share_text": share_text,
+            "share_info": lr.get("share_info", {}),
+        }
+
+    if drive == "tianyi":
+        if not request.app.state.tianyi.is_logged_in:
+            raise HTTPException(400, "站点未配置天翼云盘 Cookie，请联系管理员")
+        te = TianyiExtractor(request.app.state.tianyi, request.app.state.cfg)
+        lr = await te.list_share(share_text)
+        if not lr.get("success"):
+            raise HTTPException(400, lr.get("error", "解析失败"))
+        files, tree = lr["files"], lr.get("tree") or lr["files"]
+        return {
+            "success": True, "drive": "tianyi",
+            "total_files": len(files),
+            "tree": _slim_quark(tree, with_children=True),
+            "tree_full": _slim_quark(tree),
+            "share_text": share_text,
+            "share_info": lr.get("share_info", {}),
+        }
+
     if drive in ("quark", "uc"):
         effective_text, kr = share_text, None
         if drive == "quark" and QuarkClient.detect_drive_from_text(share_text) is None and QuarkClient.is_kouling(share_text):
@@ -102,7 +140,7 @@ async def parse_share(body: dict, request: Request):
     client: BaiduClient = request.app.state.baidu
     parsed = client.parse_share_link(share_text)
     if not parsed["surl"]:
-        raise HTTPException(400, "未识别到分享链接（支持百度网盘 / 夸克网盘 / UC网盘）")
+        raise HTTPException(400, "未识别到分享链接（支持百度 / 夸克 / UC / 移动云盘 / 天翼云盘）")
 
     lr = await loop.run_in_executor(
         None, client.list_share_files, parsed["surl"], parsed["pwd"]
@@ -239,7 +277,15 @@ async def reuse_transfer(body: dict, request: Request):
         raise HTTPException(410, f"该记录已超过 {hours} 小时，请重新提取")
 
     drive = rec.get("drive") or "baidu"
-    if drive in ("quark", "uc"):
+    if drive == "c139":
+        if not request.app.state.c139.is_logged_in:
+            raise HTTPException(400, "站点未配置移动云盘 Cookie，请联系管理员")
+        extractor = C139Extractor(request.app.state.c139, request.app.state.cfg)
+    elif drive == "tianyi":
+        if not request.app.state.tianyi.is_logged_in:
+            raise HTTPException(400, "站点未配置天翼云盘 Cookie，请联系管理员")
+        extractor = TianyiExtractor(request.app.state.tianyi, request.app.state.cfg)
+    elif drive in ("quark", "uc"):
         client_qk = _get_quark_like_client(request, drive)
         label = "UC" if drive == "uc" else "夸克"
         if not client_qk.cookie:
@@ -344,7 +390,15 @@ async def run_extract(body: dict, request: Request):
     if total > max_files:
         raise HTTPException(400, f"单次最多提取 {max_files} 个文件（当前 {total}）")
 
-    if drive in ("quark", "uc"):
+    if drive == "c139":
+        if not request.app.state.c139.is_logged_in:
+            raise HTTPException(400, "站点未配置移动云盘 Cookie，请联系管理员")
+        extractor = C139Extractor(request.app.state.c139, request.app.state.cfg)
+    elif drive == "tianyi":
+        if not request.app.state.tianyi.is_logged_in:
+            raise HTTPException(400, "站点未配置天翼云盘 Cookie，请联系管理员")
+        extractor = TianyiExtractor(request.app.state.tianyi, request.app.state.cfg)
+    elif drive in ("quark", "uc"):
         if drive == "quark" and QuarkClient.detect_drive_from_text(share_text) is None and QuarkClient.is_kouling(share_text):
             share_text, _, k_drive = await _resolve_quark_share_text(
                 share_text, request.app.state.quark, request.app.state.cfg

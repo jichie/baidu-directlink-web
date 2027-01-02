@@ -45,6 +45,18 @@ async def issue_ticket(body: dict, request: Request):
         raise HTTPException(400, "API 下载仅支持 100MB 以内文件，大文件请使用「推送到下载器」")
     drive = (body.get("drive") or "baidu").strip().lower()
 
+    if drive in ("c139", "tianyi"):
+        fid = str(body.get("fs_id") or body.get("fid") or "").strip()
+        if not fid or len(fid) > 128 or not re.fullmatch(r"[0-9a-zA-Z_-]+", fid):
+            raise HTTPException(400, "缺少文件标识（fid）")
+        claims = {
+            "n": name, "f": fid, "s": size, "u": user["username"], "v": drive,
+            "iat": int(time.time()), "exp": int(time.time()) + 1800,
+        }
+        if drive == "c139" and body.get("transfer_free") and body.get("share_id"):
+            claims.update({"tf": 1, "lid": str(body.get("share_id"))[:128]})
+        return {"success": True, "ticket": jwt.encode(claims, auth.SECRET, algorithm="HS256")}
+
     if drive in ("quark", "uc"):
         fid = str(body.get("fs_id") or body.get("fid") or "").strip()
         if not fid or len(fid) > 64 or not re.fullmatch(r"[0-9a-zA-Z_-]+", fid):
@@ -115,6 +127,31 @@ async def _fresh_quark_like_dlink(drive: str, fid: str, *, transfer_free: bool =
     return d["dlink"], d.get("cookie", ""), d.get("ua", ""), d.get("referer", client.referer)
 
 
+async def _fresh_other_dlink(drive: str, fid: str, *, transfer_free: bool = False,
+                             share_id: str = "") -> tuple:
+    """服务端实时签发移动 139 / 天翼直链（均不向 CDN 发送 Cookie），返回 (dlink, ua, referer)。"""
+    from ..main import app_state_c139, app_state_tianyi
+    if drive == "c139":
+        client = app_state_c139()
+        if not client.is_logged_in:
+            raise HTTPException(502, "移动云盘 Cookie 未配置或无效")
+        if transfer_free and share_id:
+            dlinks, err = await client.get_share_dlinks(share_id, [{"fid": fid, "name": "f"}])
+        else:
+            dlinks, err = await client.get_own_dlinks([{"fid": fid, "name": "f"}])
+        label = "移动云盘"
+    else:
+        client = app_state_tianyi()
+        if not client.is_logged_in:
+            raise HTTPException(502, "天翼云盘 Cookie 未配置或无效")
+        dlinks, err = await client.get_own_dlinks([{"fid": fid, "name": "f"}])
+        label = "天翼云盘"
+    if not dlinks:
+        raise HTTPException(502, f"获取{label}下载地址失败: {err or '未知'}")
+    d = dlinks[0]
+    return d["dlink"], d.get("ua", ""), d.get("referer", "")
+
+
 @router.get("/file")
 async def download_file(ticket: str, request: Request):
     """流式代理下载：浏览器可直连本端点，带 Range 支持。"""
@@ -126,7 +163,18 @@ async def download_file(ticket: str, request: Request):
     size = int(payload.get("s") or 0)
     drive = payload.get("v")
 
-    if drive in ("quark", "uc"):
+    if drive in ("c139", "tianyi"):
+        fid = payload.get("f")
+        if not fid:
+            raise HTTPException(403, "票据缺少文件标识，请重新提取")
+        dlink, ua, ref = await _fresh_other_dlink(
+            drive, fid, transfer_free=bool(payload.get("tf")), share_id=payload.get("lid", "")
+        )
+        # 139 / 天翼直链为预签名 CDN，严禁向下载源转发站长 Cookie / Authorization
+        headers = {"User-Agent": ua or "Mozilla/5.0"}
+        if ref:
+            headers["Referer"] = ref
+    elif drive in ("quark", "uc"):
         fid = payload.get("f")
         if not fid:
             raise HTTPException(403, "票据缺少文件标识，请重新提取")

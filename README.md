@@ -1,8 +1,8 @@
-# Baidu / Quark / UC DirectLink Web（直链提取站）
+# Baidu / Quark / UC / 139 / 189 DirectLink Web（直链提取站）
 
-![version](https://img.shields.io/badge/version-v1.4.0-blue) ![license](https://img.shields.io/badge/license-MIT-green)
+![version](https://img.shields.io/badge/version-v1.5.0-blue) ![license](https://img.shields.io/badge/license-MIT-green)
 
-一个面向**自用与熟人分享**的百度网盘 / 夸克网盘 / UC 网盘多用户直链提取 Web 站点。
+一个面向**自用与熟人分享**的**百度 / 夸克 / UC / 移动云盘（139）/ 天翼云盘（189）**多用户直链提取 Web 站点，支持管理员登录自动检测 GitHub 更新与在线更新。
 
 > 更新记录见 [CHANGELOG.md](CHANGELOG.md)。
 
@@ -35,11 +35,16 @@
 
 ## 核心功能
 
-- **三网盘支持**
+- **五网盘支持**
   - **百度网盘**：使用 `baidu_cookies` 转存，配合 OpenList 获取 `access_token` 并三端点回退取直链、整理目录。
   - **夸克网盘**：仅需 `quark_cookies`（不依赖 OpenList），支持**免转存直链**（失败自动回退转存）、**`__puus` 自动续期保活**、三入口直链质量打分与 `save_as_top_fids` 精准定位。
   - **UC 网盘**：与夸克同构接入 `pc-api.uc.cn`（无需 OpenList），同样支持免转存直链（失败回退转存）、`__puus` 自动续期保活与三入口质量打分。
-  - **APP 口令支持**：直接粘贴形如 `/~xxxxxxxxxx~:/` 的纯口令整段文案，后台自动先还原为标准夸克 / UC 分享链接（仅在不含链接时触发第三方「星海」接口的 `step=parse`，**不发送任何 Cookie**，可在配置中随时关闭或替换 Key）。
+  - **中国移动云盘（139 / `yun.139.com`）**：内置零依赖纯 Python AES-128-CBC 加密，优先免转存直链（失败自动回退转存），OBS 预签名直链下载不携带 Cookie。
+  - **中国电信天翼云盘（`cloud.189.cn`）**：临时子目录转存取签名直链（下载不携带 Cookie），支持 `Set-Cookie` 自动轮换落盘，非会员 >4 GB 文件自动回退 `/v2/getFileDownloadUrl.action`。
+  - **APP 口令与地址栏编码兼容**：支持夸克 / UC 纯口令还原（仅 `step=parse`，不传 Cookie），以及 Chrome 地址栏复制产生的 `%`-编码提取码自动解码识别。
+- **GitHub 自动检测与在线更新**
+  - 管理员登录前/后台自动检测最新 Release 或 Tag，支持在 `/admin` 一键在线更新并自动重启容器。
+  - 自动保留 `data/` 配置数据库与油猴脚本自定义 `@match` / `@updateURL` / `@downloadURL`，更新前执行安全校验、语法预检与备份。
 - **多用户与一次性验证码**
   - 支持长期账号密码登录（PBKDF2-SHA256 哈希 + JWT 会话，禁用/删码即时吊销）。
   - 支持**一次性验证码登录**：单码限完整提取一次（数据库原子占位，防并发重放），提取完成后该码不可再用于 `/api/extract/*`，但已提取的页面仍可完成下载。
@@ -147,6 +152,14 @@ docker compose restart
 | `quark_transfer_free` | `true` | 夸克 / UC 是否优先使用免转存直链（失败自动回退转存） |
 | `uc_cookies` | `""` | UC 网盘完整 Cookie（含 `__pus` 可自动续期 `__puus`，无需 OpenList） |
 | `uc_save_dir` | `"/来自Bot"` | UC 兜底转存目录 |
+| `c139_cookies` | `""` | 中国移动云盘 Cookie（含 `authorization` 或 `auth_token`） |
+| `c139_save_dir` | `"/来自Bot"` | 移动云盘兜底转存目录 |
+| `c139_transfer_free` | `true` | 移动云盘是否优先免转存直链（失败自动回退转存） |
+| `tianyi_cookies` | `""` | 中国电信天翼云盘 Cookie（含 `COOKIE_LOGIN_USER`，需与服务器同出口 IP） |
+| `tianyi_save_dir` | `"/来自Bot"` | 天翼云盘转存目录 |
+| `github_repo` | `"jichie/baidu-directlink-web"` | 在线更新检测的 GitHub 仓库 |
+| `update_auto_check` | `true` | 管理员登录时是否自动检测 GitHub 更新 |
+| `github_token` | `""` | 可选：遇 GitHub API 限流（403）时填入只读 Token |
 | `quark_kouling_enabled` | `true` | 是否启用夸克 APP 纯口令还原 |
 | `quark_kouling_api_url` | 星海接口 | 口令解析服务地址（仅 `step=parse`，不传 Cookie） |
 | `quark_kouling_api_key` | 公开共享 Key | 来源于 [Cloudn](https://github.com/mengangs/Cloudn) / [YunX](https://github.com/CYQawa/YunX)，轮换时可在此替换 |
@@ -178,8 +191,12 @@ app/
   auth.py                  # PBKDF2 密码哈希与 JWT 鉴权
   baidu_client.py          # 百度网盘核心客户端
   extractor.py             # 百度提取编排
-  quark_client.py          # 夸克网盘核心客户端（含口令还原）
-  quark_extractor.py       # 夸克提取编排
+  quark_client.py          # 夸克 / UC 网盘核心客户端（含口令还原与 __puus 续期）
+  quark_extractor.py       # 夸克 / UC 提取编排
+  c139_client.py           # 中国移动云盘（139）客户端与提取编排
+  tianyi_client.py         # 中国电信天翼云盘（189）客户端与提取编排
+  version.py               # 单一版本号与仓库元信息
+  updater.py               # GitHub 自动检测与安全在线更新
   bot_api.py               # AstrBot 联动 API（/api/bot/otp）
   routers/                 # auth / extract / download / admin 路由
   static/                  # index.html / admin.html / 油猴脚本

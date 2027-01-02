@@ -3,7 +3,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>后台管理 · 直链提取</title>
 <script>
 (function(){try{var t=localStorage.getItem('webdl_theme');if(t==='dark')document.documentElement.setAttribute('data-theme','dark');}catch(e){}})();
@@ -43,6 +43,10 @@
   --r-ctrl:6px;
   --r-card:10px;
   --r-modal:10px;
+  --container-max:1080px;
+  --narrow-max:780px;
+  --pad-x:24px;
+  --topbar-h:56px;
   --sans:'Geist','Inter',-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC','Hiragino Sans GB','Microsoft YaHei UI','Microsoft YaHei',sans-serif;
   --mono:'Geist Mono','JetBrains Mono','SFMono-Regular',ui-monospace,Menlo,Consolas,monospace;
   --ease:cubic-bezier(.16,1,.3,1);
@@ -84,7 +88,7 @@
 html{-webkit-text-size-adjust:100%}
 body{
   font-family:var(--sans);background:var(--bg);color:var(--ink);
-  font-size:14px;line-height:1.6;min-height:100vh;
+  font-size:14px;line-height:1.6;min-height:100vh;min-height:100dvh;overflow-x:clip;
   -webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;
 }
 button{font-family:inherit;cursor:pointer;color:inherit}
@@ -130,7 +134,27 @@ code{font-family:var(--mono);font-size:12.5px;background:var(--surface-soft);pad
 
 .dot{width:7px;height:7px;border-radius:50%;flex:none;display:inline-block;background:var(--border-strong)}
 .dot.ok{background:var(--brand-bright)}
+.dot.warn{background:var(--warn)}
+.brand-ver{
+  font-family:var(--mono);font-size:10.5px;font-weight:500;line-height:1;
+  padding:3px 6px;border-radius:999px;flex:none;white-space:nowrap;
+  background:var(--surface-soft);border:1px solid var(--border);color:var(--ink-3);
+  letter-spacing:0;
+}
 .dot.bad,.dot.err{background:var(--err)}
+.upd-banner{
+  display:none;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;
+  margin-bottom:16px;padding:10px 14px;border-radius:10px;
+  border:1px solid var(--brand-border);background:var(--brand-soft);font-size:13px;
+}
+.upd-banner.show{display:flex}
+.upd-banner .upd-msg{display:flex;align-items:center;gap:8px;min-width:0;flex:1}
+.upd-notes{
+  margin-top:10px;padding:10px 12px;border-radius:8px;
+  background:var(--paper-soft, rgba(0,0,0,.03));border:1px solid var(--border);
+  font-size:12px;line-height:1.55;white-space:pre-wrap;word-break:break-word;
+  max-height:180px;overflow:auto;color:var(--ink-2);
+}
 
 .badge{
   display:inline-flex;align-items:center;gap:5px;
@@ -160,13 +184,13 @@ code{font-family:var(--mono);font-size:12.5px;background:var(--surface-soft);pad
   background:var(--bar);border-bottom:1px solid var(--divider);
 }
 .topbar-in{
-  max-width:1080px;margin:0 auto;height:56px;padding:0 24px;
-  display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px;
+  max-width:var(--container-max);margin:0 auto;height:var(--topbar-h);padding:0 var(--pad-x);
+  display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:12px;
 }
 .brand{
   display:inline-flex;align-items:center;gap:9px;min-width:0;
   font-size:15px;font-weight:600;letter-spacing:-.01em;color:var(--ink);
-  justify-self:start;text-decoration:none;
+  justify-self:start;text-decoration:none;white-space:nowrap;
 }
 .brand:hover{text-decoration:none}
 .brand-ico{
@@ -196,35 +220,56 @@ code{font-family:var(--mono);font-size:12.5px;background:var(--surface-soft);pad
 }
 .top-nav .cnt{font-size:11.5px;color:var(--ink-3);font-variant-numeric:tabular-nums}
 
-.top-right{display:inline-flex;align-items:center;gap:6px;justify-self:end;min-width:0}
-.top-user{font-size:12.5px;color:var(--ink-3);padding:0 4px}
-.top-link{
+.top-right{display:inline-flex;align-items:center;gap:8px;justify-self:end;min-width:0}
+.top-user{
+  display:inline-flex;align-items:center;gap:6px;
+  height:30px;padding:0 10px;border-radius:999px;
+  background:var(--surface-soft);border:1px solid var(--border);
   font-size:12.5px;font-weight:500;color:var(--ink-2);
-  background:none;border:none;padding:5px 8px;border-radius:var(--r-ctrl);
-  text-decoration:none;white-space:nowrap;transition:all .14s ease;
+  max-width:136px;white-space:nowrap;flex:none;
 }
-.top-link:hover{background:var(--surface-soft);color:var(--ink);text-decoration:none}
+.top-user svg{flex:none;color:var(--ink-3)}
+.top-user-nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.top-btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:5px;
+  height:30px;padding:0 11px;border-radius:var(--r-ctrl);
+  border:1px solid var(--border-strong);background:var(--card);
+  color:var(--ink);font-size:12.5px;font-weight:500;
+  text-decoration:none;white-space:nowrap;flex:none;
+  transition:background .14s ease,border-color .14s ease,color .14s ease;
+}
+.top-btn svg{flex:none;color:var(--ink-2);transition:color .14s ease}
+.top-btn:hover{background:var(--card-hover);border-color:var(--ink-3);color:var(--ink);text-decoration:none}
+.top-btn:hover svg{color:var(--ink)}
+.top-btn.danger:hover{background:var(--err-soft);border-color:var(--err-border);color:var(--err)}
+.top-btn.danger:hover svg{color:var(--err)}
+.top-right .btn-icon{
+  width:30px;height:30px;border:1px solid var(--border-strong);background:var(--card);color:var(--ink-2);
+}
+.top-right .btn-icon:hover{background:var(--card-hover);border-color:var(--ink-3);color:var(--ink)}
 
-@media(max-width:820px){
+@media(max-width:920px){
   .topbar-in{
-    height:auto;padding:10px 16px;
+    height:auto;padding:10px max(16px,env(safe-area-inset-right,16px)) 10px max(16px,env(safe-area-inset-left,16px));
     grid-template-columns:1fr auto;grid-template-rows:auto auto;row-gap:10px;
   }
   .brand{grid-column:1;grid-row:1}
-  .top-right{grid-column:2;grid-row:1;gap:4px}
+  .top-right{grid-column:2;grid-row:1;gap:6px}
   .top-nav{grid-column:1/-1;grid-row:2;width:100%;display:grid;grid-template-columns:repeat(4,1fr)}
   .top-nav button{justify-content:center;padding:0 4px;font-size:12px}
   .top-nav .cnt{display:none}
   .top-user{display:none}
+  .top-btn{height:28px;padding:0 9px;font-size:12px;gap:4px}
+  .top-right .btn-icon{width:28px;height:28px}
 }
 
 /* ---------- 登录页 ---------- */
 .login-stage{
-  min-height:100vh;width:100%;background:var(--bg);
+  min-height:100vh;min-height:100dvh;width:100%;background:var(--bg);
   display:flex;flex-direction:column;align-items:center;justify-content:center;
   padding:28px 16px;position:relative;
 }
-.login-theme-btn{position:fixed;top:16px;right:16px;border:1px solid var(--border);background:var(--card)}
+.login-theme-btn{position:fixed;top:max(16px,env(safe-area-inset-top,16px));right:max(16px,env(safe-area-inset-right,16px));border:1px solid var(--border);background:var(--card)}
 .login-card{
   width:100%;max-width:384px;background:var(--card);
   border:1px solid var(--border);border-radius:var(--r-modal);padding:32px 28px 26px;
@@ -239,10 +284,10 @@ code{font-family:var(--mono);font-size:12.5px;background:var(--surface-soft);pad
 }
 
 /* ---------- 居中主内容区 ---------- */
-.main{max-width:1040px;margin:0 auto;padding:30px 24px 80px}
+.main{max-width:var(--container-max);margin:0 auto;padding:30px var(--pad-x) 80px}
 @media(max-width:760px){.main{padding:20px 16px 72px}}
 
-.narrow{max-width:760px;margin:0 auto}
+.narrow{max-width:var(--narrow-max);margin:0 auto}
 .sect{display:none;animation:fadeIn .18s var(--ease)}
 .sect.active{display:block}
 @keyframes fadeIn{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
@@ -335,7 +380,7 @@ code{font-family:var(--mono);font-size:12.5px;background:var(--surface-soft);pad
 }
 
 /* ---------- 表格 ---------- */
-.tbl-wrap{overflow-x:auto}
+.tbl-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
 table{width:100%;border-collapse:collapse;font-size:13px}
 th{
   text-align:left;font-weight:600;color:var(--ink-3);font-size:11.5px;
@@ -371,6 +416,46 @@ td .sub{font-size:12px;color:var(--ink-3)}
   font-size:12.5px;color:var(--ink-2);line-height:1.6;
 }
 
+/* ---------- 站点设置多列面板 ---------- */
+.set-top-grid{
+  display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);
+  gap:16px;align-items:stretch;margin-bottom:22px;
+}
+.set-top-grid .card{margin-bottom:0}
+.set-basic-card{display:flex;flex-direction:column}
+.set-basic-card .form-actions{margin-top:auto;padding-top:16px}
+.set-side-col{display:flex;flex-direction:column;gap:16px;min-width:0}
+.set-side-col .card{flex:0 0 auto}
+.set-side-col .card:last-child{flex:1 1 auto;display:flex;flex-direction:column}
+.set-sec-head{
+  display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap;
+  margin-bottom:14px;padding-top:4px;
+}
+.set-sec-head h3{font-size:15.5px;font-weight:600;letter-spacing:-.01em;color:var(--ink)}
+.set-sec-head p{font-size:12.5px;color:var(--ink-3)}
+.cookie-grid{
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;
+}
+.cookie-card{
+  margin-bottom:0;display:flex;flex-direction:column;min-width:0;
+}
+.cookie-card .field{margin-bottom:0;flex:1;display:flex;flex-direction:column}
+.cookie-card textarea{
+  font-family:var(--mono);font-size:12px;min-height:78px;resize:vertical;flex:1;
+}
+.cookie-card .form-actions{margin-top:14px}
+.cookie-card .cookie-hint{margin-top:9px;font-size:12px;color:var(--ink-3);line-height:1.5;min-height:3em}
+@media(max-width:1024px){
+  .set-top-grid{grid-template-columns:minmax(0,1fr)}
+}
+@media(max-width:860px){
+  .cookie-grid{grid-template-columns:minmax(0,1fr)}
+  .cookie-card .cookie-hint{min-height:0}
+}
+@media(min-width:1440px){
+  .cookie-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+
 /* ---------- Toast / Modal ---------- */
 .toast-host{
   position:fixed;bottom:24px;right:24px;z-index:260;
@@ -397,6 +482,7 @@ td .sub{font-size:12px;color:var(--ink-3)}
 .modal{
   position:relative;background:var(--card);border:1px solid var(--border-strong);
   border-radius:var(--r-modal);padding:22px 24px 20px;width:100%;max-width:400px;
+  max-height:88vh;max-height:88dvh;overflow-y:auto;
 }
 .modal h3{font-size:15.5px;font-weight:600;margin-bottom:8px}
 .modal p{font-size:13px;color:var(--ink-2);margin-bottom:10px}
@@ -406,6 +492,136 @@ td .sub{font-size:12px;color:var(--ink-3)}
   color:var(--ink);font-weight:700;padding:16px 0 8px;user-select:all;
 }
 .modal .code-tip{text-align:center;font-size:12px;color:var(--ink-3);margin-bottom:4px}
+
+/* ---------- 多分辨率响应式适配（手机 / 平板 / 笔记本 / 1080p / 2K / 4K / 带鱼屏） ---------- */
+@media(min-width:1280px){
+  :root{
+    --container-max:min(92vw,1220px);
+    --narrow-max:min(100%,860px);
+    --pad-x:28px;
+  }
+}
+
+@media(min-width:1600px){
+  :root{
+    --container-max:min(88vw,1400px);
+    --narrow-max:min(100%,980px);
+    --pad-x:32px;
+    --topbar-h:60px;
+  }
+  body{font-size:14.5px}
+  .card{padding:22px 26px}
+  .rec-head{padding:14px 18px}
+  .rec-inner{padding:14px 18px 16px}
+}
+
+@media(min-width:1920px){
+  :root{
+    --container-max:min(82vw,1560px);
+    --narrow-max:min(100%,1080px);
+    --pad-x:36px;
+    --topbar-h:62px;
+  }
+  body{font-size:15px}
+  .brand{font-size:16px}
+  .brand-ico{width:30px;height:30px}
+  .top-nav button{height:34px;padding:0 16px;font-size:14px}
+  .top-btn,.top-user{height:34px;font-size:13.5px}
+  .top-btn{padding:0 13px;gap:6px}
+  .top-user{padding:0 12px;max-width:170px}
+  .top-right .btn-icon{width:34px;height:34px}
+  .set-top-grid{grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);gap:18px}
+  .set-side-col,.cookie-grid{gap:18px}
+  .cookie-card textarea{font-size:12.5px}
+  .btn{height:36px;padding:0 16px;font-size:13.5px}
+  .btn-sm{height:32px;padding:0 13px;font-size:13px}
+  .btn-xs{height:28px;padding:0 10px;font-size:12.5px}
+  .btn-lg{height:42px;padding:0 22px;font-size:14.5px}
+  .page-head h2{font-size:20px}
+  .page-head p{font-size:13.5px}
+  .card{padding:24px 28px}
+  .card-title{font-size:15.5px}
+  table{font-size:14px}
+  th{font-size:12.5px;padding:10px 12px}
+  td{padding:12px}
+  .rec-count{font-size:14.5px}
+  .rec-user{font-size:14px}
+  .rec-time,.rec-url{font-size:12.5px}
+  .field label{font-size:13px}
+  .field input,.field textarea{padding:10px 13px;font-size:14px}
+  .login-card{max-width:420px;padding:36px 32px 28px}
+  .modal{max-width:440px}
+}
+
+@media(min-width:2560px){
+  :root{
+    --container-max:min(76vw,1800px);
+    --narrow-max:min(100%,1200px);
+    --pad-x:40px;
+    --topbar-h:66px;
+  }
+  body{font-size:16px}
+  .brand{font-size:17px}
+  .top-nav button{height:36px;padding:0 18px;font-size:14.5px}
+  .top-btn,.top-user{height:36px;font-size:14px}
+  .top-btn{padding:0 14px}
+  .top-user{padding:0 13px;max-width:190px}
+  .top-right .btn-icon{width:36px;height:36px}
+  .btn{height:38px;padding:0 18px;font-size:14px}
+  .btn-sm{height:34px;padding:0 14px;font-size:13.5px}
+  .btn-xs{height:30px;padding:0 11px;font-size:13px}
+  .btn-lg{height:44px;padding:0 24px;font-size:15px}
+  table{font-size:14.5px}
+  th{padding:11px 14px}
+  td{padding:13px 14px}
+  .login-card{max-width:450px;padding:40px 36px 32px}
+  .modal{max-width:480px}
+}
+
+@media(max-width:1024px){
+  :root{--pad-x:20px}
+  .main{padding-top:24px;padding-bottom:72px}
+}
+
+@media(max-width:820px){
+  .toast-host{bottom:calc(18px + env(safe-area-inset-bottom,0px))}
+}
+
+@media(max-width:640px){
+  .rec-metrics{width:100%;justify-content:space-between}
+  .seg{display:grid;grid-template-columns:repeat(3,1fr);width:100%}
+  .seg button{justify-content:center}
+  .rec-search{flex:1 1 100%;min-width:0}
+  .tbl-wrap table{min-width:600px}
+}
+
+@media(max-width:520px){
+  .kv .k{min-width:0;width:100%}
+}
+
+@media(max-width:480px){
+  :root{--pad-x:12px}
+  .topbar-in{padding:10px max(12px,env(safe-area-inset-right,12px)) 10px max(12px,env(safe-area-inset-left,12px))}
+  .main{padding:16px 12px 64px}
+  .brand-ver{display:none}
+  .top-btn{padding:0 8px;font-size:12px}
+  .top-btn svg{width:12px;height:12px}
+  .login-card{padding:24px 18px 20px}
+  .modal{padding:18px 16px 16px}
+}
+
+@media(max-height:760px) and (min-width:761px){
+  .main{padding-top:20px;padding-bottom:48px}
+}
+
+@media(max-height:540px){
+  .login-stage{justify-content:flex-start;padding-top:18px}
+}
+
+@media(pointer:coarse){
+  .btn-xs{min-height:30px}
+  .btn-quiet{min-height:30px}
+}
 </style>
 </head>
 <body>
@@ -443,6 +659,7 @@ td .sub{font-size:12px;color:var(--ink-3)}
         <span class="accent"></span>
       </span>
       <span>后台管理</span>
+      <span class="brand-ver" title="当前版本">__APP_VERSION__</span>
     </a>
 
     <nav class="top-nav" id="nav" aria-label="后台导航">
@@ -453,16 +670,33 @@ td .sub{font-size:12px;color:var(--ink-3)}
     </nav>
 
     <div class="top-right">
-      <span class="top-user" id="whoami"></span>
-      <a class="top-link" href="/">返回前台</a>
+      <span class="top-user" id="topUserPill">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M5 20a7 7 0 0 1 14 0"/></svg>
+        <span class="top-user-nm" id="whoami"></span>
+      </span>
+      <a class="top-btn" href="/">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg>
+        <span>返回前台</span>
+      </a>
       <button class="btn-icon" id="btnTheme" type="button" title="切换浅色 / 深色"></button>
-      <button class="top-link" id="btnLogout" type="button">退出</button>
+      <button class="top-btn danger" id="btnLogout" type="button">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/></svg>
+        <span>退出</span>
+      </button>
     </div>
   </div>
 </header>
 
 <!-- 居中主工作区 -->
 <main class="main" id="mainView" style="display:none">
+
+  <div class="upd-banner" id="updBanner">
+    <span class="upd-msg"><span class="dot warn"></span><span id="updBannerText">发现新版本</span></span>
+    <span style="display:flex;gap:8px;flex:none">
+      <button class="btn btn-xs btn-primary" type="button" id="btnBannerGoUpdate">前往更新</button>
+      <button class="btn btn-xs" type="button" id="btnBannerClose">忽略</button>
+    </span>
+  </div>
 
   <!-- 提取记录 -->
   <section class="sect active" id="sect-records">
@@ -559,16 +793,21 @@ td .sub{font-size:12px;color:var(--ink-3)}
 
   <!-- 站点设置 -->
   <section class="sect" id="sect-settings">
-    <div class="narrow">
-      <div class="page-head">
-        <div>
-          <h2>站点设置</h2>
-          <p>配置转存目录、网盘凭证与限流参数。</p>
-        </div>
+    <div class="page-head">
+      <div>
+        <h2>站点设置</h2>
+        <p>配置转存目录、网盘凭证、限流参数与在线更新。</p>
       </div>
+    </div>
 
-      <div class="card">
-        <div class="card-head"><div><h3 class="card-title">基本设置</h3></div></div>
+    <div class="set-top-grid">
+      <div class="card set-basic-card">
+        <div class="card-head">
+          <div>
+            <h3 class="card-title">基本设置</h3>
+            <p class="card-sub">站点展示名、各网盘默认转存目录与防滥用限流参数</p>
+          </div>
+        </div>
         <div class="form-grid">
           <div class="field"><label for="stSiteName">站点名称</label><input id="stSiteName" placeholder="展示用站点名"></div>
           <div class="field"><label for="stSaveDir">网盘转存目录</label><input id="stSaveDir" placeholder="如 /来自Bot"></div>
@@ -578,11 +817,17 @@ td .sub{font-size:12px;color:var(--ink-3)}
           <div class="field"><label for="stOtpTtl">验证码有效期（分钟）</label><input id="stOtpTtl" type="number" min="1"></div>
           <div class="field"><label for="stQuarkSaveDir">夸克转存目录（兜底）</label><input id="stQuarkSaveDir" placeholder="如 /来自Bot"></div>
           <div class="field"><label for="stUcSaveDir">UC 转存目录（兜底）</label><input id="stUcSaveDir" placeholder="如 /来自Bot"></div>
+          <div class="field"><label for="stC139SaveDir">移动云盘转存目录（兜底）</label><input id="stC139SaveDir" placeholder="如 /来自Bot"></div>
+          <div class="field"><label for="stTianyiSaveDir">天翼云盘转存目录</label><input id="stTianyiSaveDir" placeholder="如 /来自Bot"></div>
         </div>
-        <div style="margin-top:12px">
+        <div style="margin-top:14px;display:flex;flex-direction:column;gap:8px">
           <label style="display:inline-flex;align-items:center;gap:8px;cursor:pointer;font-size:13px">
             <input type="checkbox" id="stTransferFree" style="width:auto;margin:0">
             <span>夸克 / UC 分享优先使用免转存直链（不占站长网盘空间，失败自动回退转存）</span>
+          </label>
+          <label style="display:inline-flex;align-items:center;gap:8px;cursor:pointer;font-size:13px">
+            <input type="checkbox" id="stC139TransferFree" style="width:auto;margin:0">
+            <span>移动云盘分享优先使用免转存直链（OBS 预签名无需带 Cookie，失败自动回退转存）</span>
           </label>
         </div>
         <div class="form-actions">
@@ -591,7 +836,57 @@ td .sub{font-size:12px;color:var(--ink-3)}
         </div>
       </div>
 
-      <div class="card">
+      <div class="set-side-col">
+        <div class="card" id="updateCard">
+          <div class="card-head">
+            <div>
+              <h3 class="card-title">版本与在线更新</h3>
+              <p class="card-sub"><span class="dot" id="updDot" style="margin-right:6px"></span><span id="updState">尚未检测</span></p>
+            </div>
+            <a class="btn btn-xs" id="updReleaseLink" href="https://github.com/jichie/baidu-directlink-web/releases" target="_blank" rel="noopener">Releases</a>
+          </div>
+          <div class="kv"><span class="k">当前版本</span><span class="v mono" id="updCurVer">—</span></div>
+          <div class="kv"><span class="k">最新版本</span><span class="v mono" id="updLatVer">—</span></div>
+          <div style="margin-top:10px">
+            <label style="display:inline-flex;align-items:center;gap:8px;cursor:pointer;font-size:13px">
+              <input type="checkbox" id="stAutoUpdate" checked style="width:15px;height:15px;accent-color:var(--primary-bg)">
+              <span>管理员登录时自动检测 GitHub 更新</span>
+            </label>
+          </div>
+          <pre class="upd-notes" id="updNotes" style="display:none"></pre>
+          <p class="hint" id="updProgress" style="display:none;margin-top:8px"></p>
+          <div class="form-actions" style="margin-top:12px">
+            <button class="btn btn-sm" type="button" id="btnCheckUpdate">检查更新</button>
+            <button class="btn btn-primary btn-sm" type="button" id="btnApplyUpdate" style="display:none">立即在线更新</button>
+          </div>
+          <p class="hint" style="margin-top:8px">自动保留 data/ 与油猴脚本自定义域名，更新后容器约重启 5~15 秒。</p>
+        </div>
+
+        <div class="card">
+          <div class="card-head" style="margin-bottom:10px"><div><h3 class="card-title">OpenList（只读）</h3></div></div>
+          <div class="kv"><span class="k">openlist_url</span><span class="v" id="olUrl">—</span></div>
+          <div class="kv"><span class="k">openlist_pan_path</span><span class="v" id="olPath">—</span></div>
+          <p class="hint" style="margin-top:8px">如需修改请编辑服务器 config.json 后重启容器。</p>
+        </div>
+
+        <div class="card">
+          <div class="card-head" style="margin-bottom:10px"><div><h3 class="card-title">机器人 API Key</h3></div></div>
+          <div class="key-box">
+            <code id="botKeyVal">—</code>
+            <button class="btn btn-xs" type="button" id="btnCopyBotKey">复制</button>
+          </div>
+          <p class="hint" style="margin-top:8px">供 AstrBot 插件调用 /api/bot/otp 生成验证码，请勿泄露给普通用户。</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="set-sec-head">
+      <h3>网盘 Cookie 凭证</h3>
+      <p>支持多网盘并行配置，保存后立即生效并可在线续期或校验登录态。</p>
+    </div>
+
+    <div class="cookie-grid">
+      <div class="card cookie-card">
         <div class="card-head">
           <div>
             <h3 class="card-title">百度 Cookie</h3>
@@ -604,11 +899,11 @@ td .sub{font-size:12px;color:var(--ink-3)}
         </div>
         <div class="form-actions">
           <button class="btn btn-primary btn-sm" type="button" id="btnSaveCookies">保存 Cookie</button>
-          <span class="hint">pan.baidu.com → F12 → Network → 复制完整 Cookie 请求头。</span>
         </div>
+        <p class="cookie-hint">pan.baidu.com → F12 → Network → 复制完整 Cookie 请求头。</p>
       </div>
 
-      <div class="card">
+      <div class="card cookie-card">
         <div class="card-head">
           <div>
             <h3 class="card-title">夸克 Cookie</h3>
@@ -622,11 +917,11 @@ td .sub{font-size:12px;color:var(--ink-3)}
         <div class="form-actions">
           <button class="btn btn-primary btn-sm" type="button" id="btnSaveQuarkCookies">保存 Cookie</button>
           <button class="btn btn-sm" type="button" id="btnRefreshQuarkPuus">续期 __puus</button>
-          <span class="hint">pan.quark.cn → F12 → Network → 复制完整 Cookie（含 __pus 可自动续期 __puus）。</span>
         </div>
+        <p class="cookie-hint">pan.quark.cn → F12 → Network → 复制完整 Cookie（含 __pus 可自动续期 __puus）。</p>
       </div>
 
-      <div class="card">
+      <div class="card cookie-card">
         <div class="card-head">
           <div>
             <h3 class="card-title">UC 网盘 Cookie</h3>
@@ -640,24 +935,44 @@ td .sub{font-size:12px;color:var(--ink-3)}
         <div class="form-actions">
           <button class="btn btn-primary btn-sm" type="button" id="btnSaveUcCookies">保存 Cookie</button>
           <button class="btn btn-sm" type="button" id="btnRefreshUcPuus">续期 __puus</button>
-          <span class="hint">drive.uc.cn → F12 → Network → 复制完整 Cookie（含 __pus 可自动续期 __puus）。</span>
         </div>
+        <p class="cookie-hint">drive.uc.cn → F12 → Network → 复制完整 Cookie（含 __pus 可自动续期 __puus）。</p>
       </div>
 
-      <div class="card">
-        <div class="card-head"><div><h3 class="card-title">OpenList（只读）</h3></div></div>
-        <div class="kv"><span class="k">openlist_url</span><span class="v" id="olUrl">—</span></div>
-        <div class="kv"><span class="k">openlist_pan_path</span><span class="v" id="olPath">—</span></div>
-        <p class="hint" style="margin-top:8px">如需修改请编辑服务器 config.json 后重启容器。</p>
+      <div class="card cookie-card">
+        <div class="card-head">
+          <div>
+            <h3 class="card-title">移动云盘 Cookie（139）</h3>
+            <p class="card-sub"><span class="dot" id="c139Dot" style="margin-right:6px"></span><span id="c139State">未知</span></p>
+          </div>
+        </div>
+        <div class="field">
+          <label for="c139Text">Cookie 全文（含 authorization 或 auth_token + ORCHES-I-ACCOUNT-ENCRYPT）</label>
+          <textarea id="c139Text" rows="3" placeholder="粘贴完整移动云盘 Cookie 字符串"></textarea>
+        </div>
+        <div class="form-actions">
+          <button class="btn btn-primary btn-sm" type="button" id="btnSaveC139Cookies">保存 Cookie</button>
+          <button class="btn btn-sm" type="button" id="btnValidateC139">校验登录态</button>
+        </div>
+        <p class="cookie-hint">yun.139.com → F12 → Network → 复制完整 Cookie（下载直链不携带 Cookie）。</p>
       </div>
 
-      <div class="card">
-        <div class="card-head"><div><h3 class="card-title">机器人 API Key</h3></div></div>
-        <div class="key-box">
-          <code id="botKeyVal">—</code>
-          <button class="btn btn-xs" type="button" id="btnCopyBotKey">复制</button>
+      <div class="card cookie-card">
+        <div class="card-head">
+          <div>
+            <h3 class="card-title">天翼云盘 Cookie（189）</h3>
+            <p class="card-sub"><span class="dot" id="tyDot" style="margin-right:6px"></span><span id="tyState">未知</span></p>
+          </div>
         </div>
-        <p class="hint" style="margin-top:8px">供 AstrBot 插件调用 /api/bot/otp 生成验证码，请勿泄露给普通用户。</p>
+        <div class="field">
+          <label for="tyText">Cookie 全文（含 COOKIE_LOGIN_USER）</label>
+          <textarea id="tyText" rows="3" placeholder="粘贴完整天翼云盘 Cookie 字符串"></textarea>
+        </div>
+        <div class="form-actions">
+          <button class="btn btn-primary btn-sm" type="button" id="btnSaveTianyiCookies">保存 Cookie</button>
+          <button class="btn btn-sm" type="button" id="btnValidateTianyi">校验登录态</button>
+        </div>
+        <p class="cookie-hint">cloud.189.cn → F12 → 复制完整 Cookie（需与服务器同出口 IP；自动轮换落盘）。</p>
       </div>
     </div>
   </section>
@@ -832,6 +1147,7 @@ async function init() {
     session = me;
     showMain();
     loadRecords(); loadUsers(); loadOtps(); loadSettings();
+    checkUpdate(false);
   } catch (e) { showLogin(); }
 }
 
@@ -847,6 +1163,7 @@ $('#lgForm').addEventListener('submit', async (e) => {
     session = me;
     showMain();
     loadRecords(); loadUsers(); loadOtps(); loadSettings();
+    checkUpdate(false);
     toast('欢迎回来，' + me.username, 'ok');
   } catch (err) { $('#lgErr').textContent = err.message; }
   finally { $('#lgBtn').disabled = false; }
@@ -1121,7 +1438,12 @@ async function loadSettings() {
     $('#stOtpTtl').value = s.otp_ttl_minutes != null ? s.otp_ttl_minutes : '';
     $('#stQuarkSaveDir').value = s.save_dir_quark || '/来自Bot';
     $('#stUcSaveDir').value = s.save_dir_uc || '/来自Bot';
+    $('#stC139SaveDir').value = s.save_dir_c139 || '/来自Bot';
+    $('#stTianyiSaveDir').value = s.save_dir_tianyi || '/来自Bot';
     $('#stTransferFree').checked = s.quark_transfer_free !== false;
+    $('#stC139TransferFree').checked = s.c139_transfer_free !== false;
+    $('#stAutoUpdate').checked = s.update_auto_check !== false;
+    if (s.app_version) $('#updCurVer').textContent = s.app_version;
 
     const fmtPuus = (p) => {
       if (!p) return '';
@@ -1137,7 +1459,13 @@ async function loadSettings() {
     $('#qkState').textContent = s.quark_cookie_configured ? ('已配置' + fmtPuus(s.quark_puus)) : '未配置（夸克不可用）';
     $('#ucDot').className = 'dot ' + (s.uc_cookie_configured ? 'ok' : 'bad');
     $('#ucState').textContent = s.uc_cookie_configured ? ('已配置' + fmtPuus(s.uc_puus)) : '未配置（UC 不可用）';
-    $('#navSetDot').className = 'dot ' + (s.cookie_configured || s.quark_cookie_configured || s.uc_cookie_configured ? 'ok' : 'bad');
+    const c139 = s.c139_status || {};
+    $('#c139Dot').className = 'dot ' + (c139.authorized ? 'ok' : (s.c139_cookie_configured ? 'warn' : 'bad'));
+    $('#c139State').textContent = c139.authorized ? ('已配置' + (c139.nick ? '（' + c139.nick + '）' : '')) : (s.c139_cookie_configured ? 'Cookie 缺少有效 authorization' : '未配置（仅可浏览无加密分享）');
+    const ty = s.tianyi_status || {};
+    $('#tyDot').className = 'dot ' + (ty.has_login_key ? 'ok' : (s.tianyi_cookie_configured ? 'warn' : 'bad'));
+    $('#tyState').textContent = ty.has_login_key ? ('已配置' + (ty.nick ? '（' + ty.nick + '）' : (ty.last_error ? '（' + ty.last_error + '）' : ''))) : (s.tianyi_cookie_configured ? '缺少 COOKIE_LOGIN_USER' : '未配置（天翼不可用）');
+    $('#navSetDot').className = 'dot ' + (s.cookie_configured || s.quark_cookie_configured || s.uc_cookie_configured || s.c139_cookie_configured || s.tianyi_cookie_configured ? 'ok' : 'bad');
 
     $('#olUrl').textContent = s.openlist_url || '—';
     $('#olPath').textContent = s.openlist_pan_path || '—';
@@ -1155,7 +1483,11 @@ $('#btnSaveSettings').addEventListener('click', async () => {
     otp_ttl_minutes: Number($('#stOtpTtl').value || 60),
     quark_save_dir: $('#stQuarkSaveDir').value.trim(),
     uc_save_dir: $('#stUcSaveDir').value.trim(),
+    c139_save_dir: $('#stC139SaveDir').value.trim(),
+    tianyi_save_dir: $('#stTianyiSaveDir').value.trim(),
     quark_transfer_free: !!$('#stTransferFree').checked,
+    c139_transfer_free: !!$('#stC139TransferFree').checked,
+    update_auto_check: !!$('#stAutoUpdate').checked,
   };
   try { await api('/api/admin/settings', { method: 'POST', body: JSON.stringify(body) }); toast('设置已保存', 'ok'); loadSettings(); }
   catch (err) { toast(err.message, 'err'); }
@@ -1207,10 +1539,214 @@ async function triggerRefreshPuus(drive, btn) {
 $('#btnRefreshQuarkPuus').addEventListener('click', (e) => triggerRefreshPuus('quark', e.currentTarget));
 $('#btnRefreshUcPuus').addEventListener('click', (e) => triggerRefreshPuus('uc', e.currentTarget));
 
+$('#btnSaveC139Cookies').addEventListener('click', async () => {
+  const ck = $('#c139Text').value.trim();
+  if (!ck) { toast('Cookie 不能为空', 'err'); return; }
+  const ok = await confirmDlg('保存移动云盘 Cookie', '将覆盖现有移动云盘 Cookie 并立即生效，确定保存吗？', '保存');
+  if (!ok) return;
+  try { await api('/api/admin/c139-cookies', { method: 'POST', body: JSON.stringify({ c139_cookies: ck }) }); toast('Cookie 已保存', 'ok'); $('#c139Text').value = ''; loadSettings(); }
+  catch (err) { toast(err.message, 'err'); }
+});
+
+$('#btnSaveTianyiCookies').addEventListener('click', async () => {
+  const ck = $('#tyText').value.trim();
+  if (!ck) { toast('Cookie 不能为空', 'err'); return; }
+  const ok = await confirmDlg('保存天翼云盘 Cookie', '将覆盖现有天翼云盘 Cookie 并立即生效，确定保存吗？', '保存');
+  if (!ok) return;
+  try { await api('/api/admin/tianyi-cookies', { method: 'POST', body: JSON.stringify({ tianyi_cookies: ck }) }); toast('Cookie 已保存', 'ok'); $('#tyText').value = ''; loadSettings(); }
+  catch (err) { toast(err.message, 'err'); }
+});
+
+async function triggerValidateDrive(drive, btn) {
+  btn.disabled = true;
+  const old = btn.textContent;
+  btn.textContent = '校验中…';
+  try {
+    const res = await api('/api/admin/validate-drive', { method: 'POST', body: JSON.stringify({ drive }) });
+    const nm = drive === 'c139' ? '移动云盘' : '天翼云盘';
+    if (res.success) toast(nm + ' 登录态有效' + (res.message ? '：' + res.message : ''), 'ok');
+    else toast(nm + ' 校验失败：' + (res.message || '未知原因'), 'err');
+    loadSettings();
+  } catch (err) {
+    toast(err.message, 'err');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = old;
+  }
+}
+$('#btnValidateC139').addEventListener('click', (e) => triggerValidateDrive('c139', e.currentTarget));
+$('#btnValidateTianyi').addEventListener('click', (e) => triggerValidateDrive('tianyi', e.currentTarget));
+
 $('#btnCopyBotKey').addEventListener('click', () => {
   const key = (settingsCache && settingsCache.bot_api_key) || '';
   if (!key) { toast('尚未设置 bot_api_key', 'err'); return; }
   copyText(key, 'API Key 已复制');
+});
+
+/* ---------- GitHub 自动检测与在线更新 ---------- */
+let updCache = null;
+let updPollTimer = null;
+
+function renderUpdateInfo(d) {
+  updCache = d || {};
+  const cur = d.current_version || '—';
+  const lat = d.latest_version || '—';
+  $('#updCurVer').textContent = cur;
+  $('#updLatVer').textContent = d.latest_version ? (lat + (d.source === 'tag' ? ' (Tag)' : '')) : '—';
+  if (d.release_url) $('#updReleaseLink').href = d.release_url;
+  const notesEl = $('#updNotes');
+  if (d.release_notes && d.release_notes.trim()) {
+    notesEl.textContent = d.release_notes.trim();
+    notesEl.style.display = 'block';
+  } else {
+    notesEl.style.display = 'none';
+  }
+  const applyBtn = $('#btnApplyUpdate');
+  const dot = $('#updDot');
+  const state = $('#updState');
+  const banner = $('#updBanner');
+  if (d.error) {
+    dot.className = 'dot warn';
+    state.textContent = d.error;
+    applyBtn.style.display = 'none';
+    banner.classList.remove('show');
+    return;
+  }
+  if (d.auto_check_disabled) {
+    dot.className = 'dot';
+    state.textContent = '已关闭自动检测（可手动点击检查更新）';
+    applyBtn.style.display = 'none';
+    banner.classList.remove('show');
+    return;
+  }
+  if (d.has_update) {
+    dot.className = 'dot warn';
+    state.textContent = '发现新版本 ' + lat + '，可在线更新';
+    applyBtn.style.display = 'inline-flex';
+    $('#updBannerText').textContent = '发现新版本 ' + lat + '（当前 ' + cur + '）';
+    if (sessionStorage.getItem('webdl_upd_dismiss') !== lat) banner.classList.add('show');
+    $('#navSetDot').className = 'dot warn';
+  } else {
+    dot.className = 'dot ok';
+    const lastUpd = d.last_update && d.last_update.to_version ? (' · 上次更新至 ' + d.last_update.to_version) : '';
+    state.textContent = d.latest_version ? ('已是最新版本' + lastUpd) : '未检测到版本信息';
+    applyBtn.style.display = 'none';
+    banner.classList.remove('show');
+  }
+  if (d.updating) startUpdatePoll();
+}
+
+async function checkUpdate(force) {
+  const btn = $('#btnCheckUpdate');
+  if (force) { btn.disabled = true; btn.textContent = '检查中…'; }
+  try {
+    const res = await api('/api/admin/update/check?force=' + (force ? '1' : '0'));
+    renderUpdateInfo(res);
+    if (force) {
+      if (res.error) toast(res.error, 'err');
+      else if (res.has_update) toast('发现新版本 ' + res.latest_version, 'info');
+      else toast('当前已是最新版本（' + res.current_version + '）', 'ok');
+    }
+  } catch (err) {
+    if (force) toast('检查更新失败：' + err.message, 'err');
+  } finally {
+    if (force) { btn.disabled = false; btn.textContent = '检查更新'; }
+  }
+}
+
+async function waitForRestart(targetVer) {
+  const prog = $('#updProgress');
+  prog.style.display = 'block';
+  prog.textContent = '服务正在重启，等待恢复连接…';
+  for (let i = 0; i < 45; i++) {
+    await new Promise((r) => setTimeout(r, 1500));
+    try {
+      const resp = await fetch('/healthz', { cache: 'no-store' });
+      if (resp.ok) {
+        prog.textContent = '服务已恢复，正在刷新页面…';
+        toast('已更新至 ' + (targetVer || '最新版本'), 'ok');
+        setTimeout(() => location.reload(), 600);
+        return;
+      }
+    } catch (e) {}
+  }
+  prog.textContent = '等待重启超时，请稍后手动刷新页面查看。';
+  $('#btnCheckUpdate').disabled = false;
+  $('#btnApplyUpdate').disabled = false;
+}
+
+function startUpdatePoll() {
+  if (updPollTimer) clearInterval(updPollTimer);
+  const prog = $('#updProgress');
+  const applyBtn = $('#btnApplyUpdate');
+  const checkBtn = $('#btnCheckUpdate');
+  applyBtn.disabled = true;
+  checkBtn.disabled = true;
+  prog.style.display = 'block';
+
+  updPollTimer = setInterval(async () => {
+    try {
+      const st = await api('/api/admin/update/status');
+      prog.textContent = st.message || st.phase || '更新中…';
+      if (st.phase === 'restarting') {
+        clearInterval(updPollTimer);
+        updPollTimer = null;
+        waitForRestart(st.target_version);
+      } else if (st.phase === 'error') {
+        clearInterval(updPollTimer);
+        updPollTimer = null;
+        applyBtn.disabled = false;
+        checkBtn.disabled = false;
+        toast(st.last_error || st.message || '更新失败', 'err');
+      } else if (st.phase === 'done' && !st.updating) {
+        clearInterval(updPollTimer);
+        updPollTimer = null;
+        applyBtn.disabled = false;
+        checkBtn.disabled = false;
+        toast('更新完成', 'ok');
+        checkUpdate(true);
+      }
+    } catch (e) {
+      // 请求中断多为容器正在重启，切到 healthz 轮询
+      clearInterval(updPollTimer);
+      updPollTimer = null;
+      waitForRestart(updCache && updCache.latest_version);
+    }
+  }, 1200);
+}
+
+$('#btnCheckUpdate').addEventListener('click', () => checkUpdate(true));
+$('#stAutoUpdate').addEventListener('change', async () => {
+  try {
+    await api('/api/admin/settings', { method: 'POST', body: JSON.stringify({ update_auto_check: !!$('#stAutoUpdate').checked }) });
+    toast($('#stAutoUpdate').checked ? '已开启自动检测更新' : '已关闭自动检测更新', 'ok');
+  } catch (err) { toast(err.message, 'err'); }
+});
+$('#btnApplyUpdate').addEventListener('click', async () => {
+  const lat = (updCache && updCache.latest_version) || '最新版本';
+  const ok = await confirmDlg(
+    '在线更新至 ' + lat,
+    '将从 GitHub 拉取更新包，自动保留 data/ 配置、数据库与油猴脚本自定义域名；更新前会做语法预检与备份，完成后服务将重启约 5~15 秒。确定现在更新吗？',
+    '立即更新'
+  );
+  if (!ok) return;
+  try {
+    const res = await api('/api/admin/update/apply', { method: 'POST', body: JSON.stringify({}) });
+    toast('开始更新至 ' + (res.target_version || lat), 'info');
+    startUpdatePoll();
+  } catch (err) {
+    toast(err.message, 'err');
+  }
+});
+$('#btnBannerGoUpdate').addEventListener('click', () => {
+  document.querySelectorAll('#nav button').forEach((x) => x.classList.toggle('on', x.dataset.sect === 'settings'));
+  document.querySelectorAll('.sect').forEach((s) => s.classList.toggle('active', s.id === 'sect-settings'));
+  const card = $('#updateCard');
+  if (card) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+});
+$('#btnBannerClose').addEventListener('click', () => {
+  if (updCache && updCache.latest_version) sessionStorage.setItem('webdl_upd_dismiss', updCache.latest_version);
+  $('#updBanner').classList.remove('show');
 });
 
 init();

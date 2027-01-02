@@ -29,6 +29,13 @@ DEFAULTS = {
     # UC 网盘（与夸克同构，无需 OpenList；API 主机为 pc-api.uc.cn）
     "uc_cookies": "",
     "uc_save_dir": "/来自Bot",
+    # 中国移动云盘（139 / 和彩云）：直链为 OBS 预签名，无需 Cookie
+    "c139_cookies": "",
+    "c139_save_dir": "/来自Bot",
+    "c139_transfer_free": True,
+    # 天翼云盘（cloud.189.cn）：必须临时转存再取链；直链为签名 CDN，无需 Cookie
+    "tianyi_cookies": "",
+    "tianyi_save_dir": "/来自Bot",
     # 夸克口令解析（仅纯口令无链接时调用第三方「星海」服务；只发口令文字，不发任何 Cookie）
     # api_key 为 Cloudn / YunX 开源仓库公开内置的共享 Key，服务端轮换或想禁用时可在此修改
     "quark_kouling_enabled": True,
@@ -47,6 +54,10 @@ DEFAULTS = {
     "otp_prefix": "",
     # AstrBot 联动
     "bot_api_key": "",           # 留空则启动时随机生成并打印
+    # GitHub 自动检测与在线更新
+    "github_repo": "jichie/baidu-directlink-web",
+    "update_auto_check": True,
+    "github_token": "",          # 可选：遇 GitHub API 限流（403）时填入只读 Token
 }
 
 

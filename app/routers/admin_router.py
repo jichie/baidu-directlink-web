@@ -5,7 +5,8 @@ import time
 
 from fastapi import APIRouter, HTTPException, Request
 
-from .. import auth, db
+from .. import auth, db, updater
+from ..version import APP_VERSION, GITHUB_REPO
 
 router = APIRouter(prefix="/api/admin", tags=["admin"],
                    dependencies=[])
@@ -140,15 +141,25 @@ async def get_settings(request: Request):
             "otp_ttl_minutes": cfg.get("otp_ttl_minutes", 60),
             "save_dir_quark": cfg.get("quark_save_dir", ""),
             "save_dir_uc": cfg.get("uc_save_dir", ""),
+            "save_dir_c139": cfg.get("c139_save_dir", ""),
+            "save_dir_tianyi": cfg.get("tianyi_save_dir", ""),
             "quark_transfer_free": bool(cfg.get("quark_transfer_free", True)),
+            "c139_transfer_free": bool(cfg.get("c139_transfer_free", True)),
             "openlist_url": cfg.get("openlist_url", ""),
             "openlist_pan_path": cfg.get("openlist_pan_path", ""),
             "cookie_configured": bool(cfg.get("baidu_cookies")),
             "quark_cookie_configured": bool(cfg.get("quark_cookies")),
             "uc_cookie_configured": bool(cfg.get("uc_cookies")),
+            "c139_cookie_configured": bool(cfg.get("c139_cookies")),
+            "tianyi_cookie_configured": bool(cfg.get("tianyi_cookies")),
             "quark_puus": request.app.state.quark.puus_status(),
             "uc_puus": request.app.state.uc.puus_status(),
+            "c139_status": request.app.state.c139.status_summary(),
+            "tianyi_status": request.app.state.tianyi.status_summary(),
             "bot_api_key": cfg.get("bot_api_key", ""),
+            "app_version": f"v{APP_VERSION}" if not APP_VERSION.startswith("v") else APP_VERSION,
+            "github_repo": cfg.get("github_repo", GITHUB_REPO),
+            "update_auto_check": bool(cfg.get("update_auto_check", True)),
         },
     }
 
@@ -160,7 +171,8 @@ async def update_settings(body: dict, request: Request):
     editable = ["site_name", "save_dir", "file_retention_hours",
                 "max_files_per_extract", "extract_cooldown_seconds",
                 "otp_ttl_minutes", "quark_save_dir", "uc_save_dir",
-                "quark_transfer_free"]
+                "c139_save_dir", "tianyi_save_dir",
+                "quark_transfer_free", "c139_transfer_free", "update_auto_check"]
     # 数值项校验（int 且合理范围）
     int_limits = {
         "file_retention_hours": (0, 24 * 365),
@@ -173,7 +185,7 @@ async def update_settings(body: dict, request: Request):
         if k not in body:
             continue
         v = body[k]
-        if k == "quark_transfer_free":
+        if k in ("quark_transfer_free", "c139_transfer_free", "update_auto_check"):
             v = bool(v)
         elif k in int_limits:
             lo, hi = int_limits[k]
@@ -186,7 +198,7 @@ async def update_settings(body: dict, request: Request):
         else:
             v = str(v)[:100]
         # 目录项：必须以 / 开头且不是根（根目录会被自动清理误删全盘旧文件）
-        if k in ("save_dir", "quark_save_dir", "uc_save_dir"):
+        if k in ("save_dir", "quark_save_dir", "uc_save_dir", "c139_save_dir", "tianyi_save_dir"):
             if not v.startswith("/") or len(v) < 2:
                 raise HTTPException(400, f"{k} 必须是以 / 开头的非根路径")
         cfg[k] = v
@@ -268,3 +280,103 @@ async def refresh_puus(body: dict, request: Request):
         raise HTTPException(400, f"{drive} Cookie 尚未配置")
     ok = await client.refresh_puus(force=True)
     return {"success": ok, "drive": drive, "status": client.puus_status()}
+
+
+@router.post("/c139-cookies")
+async def update_c139_cookies(body: dict, request: Request):
+    auth.require_admin(request)
+    cookies = (body.get("c139_cookies") or "").strip()
+    if not cookies:
+        raise HTTPException(400, "Cookie 不能为空")
+    cfg = request.app.state.cfg
+    cfg["c139_cookies"] = cookies
+    request.app.state.c139.update_cookie(cookies)
+    import json
+    from ..config import CONFIG_PATH
+    save = {k: cfg[k] for k in cfg if k not in ("data_dir", "db_path")}
+    with open(CONFIG_PATH, "w", encoding="utf-8") as f:
+        json.dump(save, f, ensure_ascii=False, indent=2)
+    return {"success": True, "status": request.app.state.c139.status_summary()}
+
+
+@router.post("/tianyi-cookies")
+async def update_tianyi_cookies(body: dict, request: Request):
+    auth.require_admin(request)
+    cookies = (body.get("tianyi_cookies") or "").strip()
+    if not cookies:
+        raise HTTPException(400, "Cookie 不能为空")
+    cfg = request.app.state.cfg
+    cfg["tianyi_cookies"] = cookies
+    request.app.state.tianyi.update_cookie(cookies)
+    import json
+    from ..config import CONFIG_PATH
+    save = {k: cfg[k] for k in cfg if k not in ("data_dir", "db_path")}
+    with open(CONFIG_PATH, "w", encoding="utf-8") as f:
+        json.dump(save, f, ensure_ascii=False, indent=2)
+    return {"success": True, "status": request.app.state.tianyi.status_summary()}
+
+
+@router.post("/validate-drive")
+async def validate_drive(body: dict, request: Request):
+    """在线校验移动云盘 / 天翼云盘 Cookie 是否有效（不回显任何 Cookie）。"""
+    auth.require_admin(request)
+    drive = str((body or {}).get("drive") or "").strip().lower()
+    if drive == "c139":
+        ok, msg = await request.app.state.c139.validate()
+        return {"success": ok, "drive": drive, "message": msg, "status": request.app.state.c139.status_summary()}
+    if drive == "tianyi":
+        ok, msg = await request.app.state.tianyi.validate()
+        return {"success": ok, "drive": drive, "message": msg, "status": request.app.state.tianyi.status_summary()}
+    raise HTTPException(400, "drive 必须是 c139 或 tianyi")
+
+
+# ---------------- GitHub 自动检测与在线更新 ----------------
+
+@router.get("/update/check")
+async def check_github_update(request: Request, force: int = 0):
+    """检查 GitHub 最新版本（默认 10 分钟缓存；force=1 强制拉取）。"""
+    import asyncio
+    auth.require_admin(request)
+    cfg = request.app.state.cfg
+    repo = str(cfg.get("github_repo") or GITHUB_REPO)
+    token = str(cfg.get("github_token") or "")
+    auto_check = bool(cfg.get("update_auto_check", True))
+    if not force and not auto_check:
+        st = updater.get_status()
+        return {
+            "success": True,
+            "auto_check_disabled": True,
+            "repo": repo,
+            "current_version": st["current_version"],
+            "has_update": False,
+            "updating": st["updating"],
+            "phase": st["phase"],
+            "last_update": st.get("last_update") or {},
+        }
+    res = await asyncio.get_running_loop().run_in_executor(
+        None, updater.check_update, repo, bool(force), token
+    )
+    return {"success": not bool(res.get("error")), **res}
+
+
+@router.get("/update/status")
+async def github_update_status(request: Request):
+    auth.require_admin(request)
+    return {"success": True, **updater.get_status()}
+
+
+@router.post("/update/apply")
+async def apply_github_update(request: Request, body: dict | None = None):
+    """后台下载并校验最新 GitHub Release/Tag，保留 data/ 与油猴自定义域名后自动重启。"""
+    import asyncio
+    auth.require_admin(request)
+    cfg = request.app.state.cfg
+    repo = str(cfg.get("github_repo") or GITHUB_REPO)
+    token = str(cfg.get("github_token") or "")
+    force = bool((body or {}).get("force"))
+    res = await asyncio.get_running_loop().run_in_executor(
+        None, updater.start_update, repo, force, token
+    )
+    if not res.get("success"):
+        raise HTTPException(400, res.get("error") or "启动更新失败")
+    return res
